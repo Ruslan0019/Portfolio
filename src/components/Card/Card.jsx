@@ -24,7 +24,6 @@ function Card() {
                     <Link
                       href={`https://t.me/const_YourName`}
                       title="Telegram"
-                      alt="Telegram"
                       target="_blank"
                     >
                       <Image
@@ -41,7 +40,6 @@ function Card() {
                     <Link
                       href={`https://github.com/Ruslan0019`}
                       title="GitHub"
-                      alt="GitHub"
                       target="_blank"
                     >
                       <Image
@@ -58,7 +56,6 @@ function Card() {
                     <Link
                       href={`https://www.linkedin.com/in/ruslan-afanasiev-6ab32a279/`}
                       title="LinkedIn"
-                      alt="LinkedIn"
                       target="_blank"
                     >
                       <Image
@@ -75,7 +72,7 @@ function Card() {
               </div>
               <div className="flex flex-col gap-2 md:gap-5 md:flex-row   ">
                 <button className="w-[165px] md:w-[168px] lg:w-[190px] xl:h-[33px]  h-[29px] shadow-md shadow-gray-500  text-darkGray  border-border border-x border-y rounded-3xl  text-xs md:text-sm transform transition-transform duration-300 hover:scale-105 will-change-transform antialiased">
-                  VIEV PROJECTS
+                  VIEW PROJECTS
                 </button>
                 <button className="w-[165px] md:w-[168px] lg:w-[190px] xl:h-[33px] h-[29px] shadow-md shadow-gray-500  bg-[#363636] rounded-3xl  text-xs md:text-sm transform transition-transform duration-300 hover:scale-105 will-change-transform antialiased">
                   GET IN TOUCH

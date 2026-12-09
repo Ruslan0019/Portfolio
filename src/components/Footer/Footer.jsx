@@ -32,7 +32,6 @@ function Footer() {
             <Link
               href={`https://github.com/Ruslan0019`}
               title="GitHub"
-              alt="GitHub"
               target="_blank"
             >
               <Image
@@ -48,7 +47,6 @@ function Footer() {
             <Link
               href={`https://www.linkedin.com/in/ruslan-afanasiev-6ab32a279/`}
               title="LinkedIn"
-              alt="LinkedIn"
               target="_blank"
             >
               <Image

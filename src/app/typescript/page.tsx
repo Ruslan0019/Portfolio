@@ -1,3 +1,5 @@
+"use client";
+
 import testData from "@/lib/data.json";
 import { useMemo } from "react";
 import Link from "next/link";

@@ -18,7 +18,6 @@ export default function NotFound() {
         </p>
         <Link
           title="Home"
-          alt="Home"
           href="/"
           className="mt-8 inline-block bg-border text-button-color px-16 py-4 rounded-full uppercase font-semibold text-sm tracking-wide  transform transition-transform duration-300 hover:scale-105 will-change-transform antialiased  "
         >

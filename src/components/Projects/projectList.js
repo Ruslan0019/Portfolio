@@ -14,7 +14,7 @@ import tailwindCSS from "../../../public/assets/svg/tailwindCSS.svg";
 import Docker from "../../../public/assets/svg/Docker.svg";
 import NuxtJS from "../../../public/assets/svg/NuxtJS.svg";
 import Cloudflare from "../../../public/assets/svg/Cloudflare.svg";
-import Сubefreestyle from "../../../public/assets/img/cubefreestyle.webp";
+import Cubefreestyle from "../../../public/assets/img/cubefreestyle.webp";
 
 const techStack = {
   JavaScript: { name: "JavaScript", image: javaScript },
@@ -38,7 +38,7 @@ const projectList = [
     category: "WEB DEVELOPMENT",
     description:
       "\nA website for CUBE, a football freestyle team based in Dnipro. I built a user-friendly platform where clients can watch their performances and book a show for any event.\n\n✅ Custom CMS — integrated a content management system so the team can easily update texts and services.\n✅ Cloud Storage (R2) — all media files are hosted on Cloudflare R2, optimizing server resources and storage.\n✅ High Performance — implemented image caching and static page generation for near-instant loading speeds.\n✅ Dynamic Multilingualism — built-in support for multiple languages, fully manageable directly through the CMS.\n✅ Business-Ready — designed clear service sections and a streamlined contact form for better lead generation.",
-    image: Сubefreestyle,
+    image: Cubefreestyle,
     link: "https://cubefreestyle.com.ua/",
     linkCode: "",
     tech: [
