@@ -22,6 +22,27 @@ function Header() {
               >
                 Contact
               </Link>
+              <Link
+                href="/typescript"
+                title="TypeScript"
+                className="text-[#F5F5F0] hover:opacity-80 transition-opacity"
+              >
+                TypeScript
+              </Link>
+              <Link
+                href="/users"
+                title="Contact"
+                className="text-[#F5F5F0] hover:opacity-80 transition-opacity"
+              >
+                Users
+              </Link>
+              <Link
+                href="/comments"
+                title="Contact"
+                className="text-[#F5F5F0] hover:opacity-80 transition-opacity"
+              >
+                comments
+              </Link>
             </div>
           </nav>
         </div>

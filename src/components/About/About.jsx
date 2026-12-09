@@ -1,5 +1,3 @@
-import React from "react";
-
 function About() {
   return (
     <section className="flex pt-11 justify-center  items-center   pb-11">

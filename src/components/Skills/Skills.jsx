@@ -9,6 +9,10 @@ import figma from "../../../public/assets/svg/figma.svg";
 import mongoDB from "../../../public/assets/svg/mongoDB.svg";
 import nextJS from "../../../public/assets/svg/nextJS.svg";
 import tailwindCSS from "../../../public/assets/svg/tailwindCSS.svg";
+import TypeScript from "../../../public/assets/svg/typescript.svg";
+import Docker from "../../../public/assets/svg/Docker.svg";
+import NuxtJS from "../../../public/assets/svg/NuxtJS.svg";
+import Cloudflare from "../../../public/assets/svg/Cloudflare.svg";
 
 import Image from "next/image";
 
@@ -21,6 +25,7 @@ function Skills() {
       <p className="text-center text-text font-Avenir-Regular mb-4 md:mb-8 lg:mb-7 xl:mb-11">
         Skills, tools and technologies that I own
       </p>
+
       <div className="flex justify-center items-center">
         <ul className=" flex flex-wrap gap-3 w-80 md:w-640px justify-center">
           <li>
@@ -116,6 +121,46 @@ function Skills() {
               title="mongoDB"
               alt="mongoDB"
               width={65}
+              className="h-auto"
+            />
+          </li>
+          <li>
+            <Image
+              src={TypeScript}
+              title="TypeScript"
+              alt="TypeScript"
+              width={55}
+              height={55}
+              className="h-auto"
+            />
+          </li>
+          <li>
+            <Image
+              src={Cloudflare}
+              title="Cloudflare"
+              alt="Cloudflare"
+              width={55}
+              height={55}
+              className="h-auto"
+            />
+          </li>
+          <li>
+            <Image
+              src={Docker}
+              title="Docker"
+              alt="Docker"
+              width={55}
+              height={55}
+              className="h-auto"
+            />
+          </li>
+          <li>
+            <Image
+              src={NuxtJS}
+              title="NuxtJS"
+              alt="NuxtJS"
+              width={55}
+              height={55}
               className="h-auto"
             />
           </li>
