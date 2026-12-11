@@ -1,0 +1,43 @@
+{
+  "users": [
+    {
+      "id": 1,
+      "name": "Руслан Афанасьев",
+      "username": "кнро",
+      "email": "ruslan001925@gmail.com",
+      "phone": "кенр",
+      "website": "кцен",
+      "address": {
+        "geo": {
+          "lat": "цкен",
+          "lng": "цкен"
+        },
+        "city": "London",
+        "suite": "цкен",
+        "street": "221B Baker Street",
+        "zipcode": "NW1 6XE"
+      },
+      "company": {
+        "bs": "цкен",
+        "name": "цкен",
+        "catchPhrase": "цкен"
+      }
+    }
+  ],
+  "projects": [],
+  "skills": [],
+  "wishes": [
+    {
+      "id": 81,
+      "title": "Item",
+      "url": null,
+      "priceCents": null,
+      "currency": "UAH",
+      "priority": null,
+      "status": "wanted",
+      "note": null,
+      "createdAt": "2026-12-10T20:04:27.632Z",
+      "updatedAt": "2026-12-10T20:04:27.632Z"
+    }
+  ]
+}

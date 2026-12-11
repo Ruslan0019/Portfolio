@@ -2,8 +2,7 @@
 
 import { useState } from "react";
 import { useForm, SubmitHandler } from "react-hook-form";
-// Импортируйте вашу функцию из того файла, где она лежит
-import { createUser } from "@/lib/users";
+import { createUser } from "@/app/actions/create-user";
 
 interface UserFormData {
   name: string;
@@ -38,12 +37,14 @@ export default function UserForm() {
     setError(null);
 
     try {
-      // Вызываем вашу готовую API функцию и передаем собранный payload
-      const response = await createUser(data);
-      console.log("Пользователь успешно создан!", response);
+      const result = await createUser(data);
 
-      // Очищаем форму после успешного создания
-      reset();
+      if (result.ok) {
+        // Очищаем форму после успешного создания
+        reset();
+      } else {
+        setError(result.message);
+      }
     } catch (err) {
       console.error("Ошибка создания:", err);
       setError("Не удалось создать пользователя. Проверьте данные.");

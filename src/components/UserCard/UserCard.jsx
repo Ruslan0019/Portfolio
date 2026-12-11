@@ -1,12 +1,14 @@
 import React from "react";
 
 function UserCard({ user }) {
+  const initial = user.name?.[0] ?? "?";
+
   return (
     <div className="max-w-md m-auto w-full bg-zinc-900 text-white rounded-2xl shadow-2xl p-6 border border-zinc-800 hover:scale-[1.02] transition-all duration-300">
       {/* Header */}
       <div className="flex items-center gap-4 mb-6">
         <div className="w-16 h-16 rounded-full bg-gradient-to-tr from-purple-500 to-cyan-400 flex items-center justify-center text-2xl font-bold">
-          {user.name[0]}
+          {initial}
         </div>
 
         <div>
@@ -24,47 +26,58 @@ function UserCard({ user }) {
 
         <div className="flex justify-between">
           <span className="text-zinc-400">Phone:</span>
-          <span>{user.phone}</span>
+          <span>{user.phone ?? "—"}</span>
         </div>
 
         <div className="flex justify-between">
           <span className="text-zinc-400">Website:</span>
-          <a
-            href={`https://${user.website}`}
-            target="_blank"
-            className="text-cyan-400 hover:underline"
-          >
-            {user.website}
-          </a>
+          {user.website ? (
+            <a
+              href={`https://${user.website}`}
+              target="_blank"
+              className="text-cyan-400 hover:underline"
+            >
+              {user.website}
+            </a>
+          ) : (
+            <span>—</span>
+          )}
         </div>
       </div>
 
       {/* Address */}
-      <div className="bg-zinc-800 rounded-xl p-4 mb-5">
-        <h3 className="text-sm font-semibold mb-2 text-zinc-300">📍 Address</h3>
+      {user.address && (
+        <div className="bg-zinc-800 rounded-xl p-4 mb-5">
+          <h3 className="text-sm font-semibold mb-2 text-zinc-300">📍 Address</h3>
 
-        <p className="text-sm">
-          {user.address.street}, {user.address.suite}
-        </p>
-        <p className="text-sm">
-          {user.address.city}, {user.address.zipcode}
-        </p>
+          <p className="text-sm">
+            {user.address.street ?? "—"}, {user.address.suite ?? "—"}
+          </p>
+          <p className="text-sm">
+            {user.address.city ?? "—"}, {user.address.zipcode ?? "—"}
+          </p>
 
-        <p className="text-xs text-zinc-500 mt-2">
-          Lat: {user.address.geo.lat} | Lng: {user.address.geo.lng}
-        </p>
-      </div>
+          <p className="text-xs text-zinc-500 mt-2">
+            Lat: {user.address.geo?.lat ?? "—"} | Lng:{" "}
+            {user.address.geo?.lng ?? "—"}
+          </p>
+        </div>
+      )}
 
       {/* Company */}
-      <div className="bg-gradient-to-r from-purple-600/20 to-cyan-500/20 rounded-xl p-4 border border-purple-500/20">
-        <h3 className="text-sm font-semibold mb-1">🏢 {user.company.name}</h3>
+      {user.company && (
+        <div className="bg-gradient-to-r from-purple-600/20 to-cyan-500/20 rounded-xl p-4 border border-purple-500/20">
+          <h3 className="text-sm font-semibold mb-1">
+            🏢 {user.company.name ?? "Company"}
+          </h3>
 
-        <p className="text-xs text-zinc-400 italic">
-          "{user.company.catchPhrase}"
-        </p>
+          <p className="text-xs text-zinc-400 italic">
+            &quot;{user.company.catchPhrase ?? ""}&quot;
+          </p>
 
-        <p className="text-xs text-zinc-500 mt-2">{user.company.bs}</p>
-      </div>
+          <p className="text-xs text-zinc-500 mt-2">{user.company.bs ?? ""}</p>
+        </div>
+      )}
     </div>
   );
 }

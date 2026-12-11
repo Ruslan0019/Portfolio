@@ -1,48 +1,14 @@
 "use client";
-import { useRef, useState } from "react";
 import toast from "react-hot-toast";
 import { Toaster } from "react-hot-toast";
 
 export default function ContactForm() {
-  const form = useRef();
-  const [isLoading, setIsLoading] = useState(false);
-  const API_URL = process.env.NEXT_PUBLIC_API_URL;
-
-  const sendEmail = async (e) => {
+  const handleSubmit = (e) => {
     e.preventDefault();
-    setIsLoading(true);
-
-    const formData = {
-      name: form.current.name.value,
-      email: form.current.email.value,
-      message: form.current.message.value,
-    };
-
-    try {
-      const response = await fetch(`${API_URL}/send`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify(formData),
-      });
-
-      if (!response.ok) {
-        throw new Error(`API Error: ${response.status}`);
-      }
-
-      toast.success("Thanks! Your message has been delivered.");
-      form.current.reset();
-    } catch (error) {
-      console.error("Error:", error);
-      toast.error(
-        error.message === "Failed to fetch"
-          ? "Network error. Please check your connection."
-          : "Sorry, your message couldn't be sent.",
-      );
-    } finally {
-      setIsLoading(false);
-    }
+    toast(
+      "Contact form is temporarily unavailable. Please reach me via Telegram, GitHub or LinkedIn in the footer.",
+      { icon: "ℹ️" },
+    );
   };
 
   return (
@@ -57,8 +23,7 @@ export default function ContactForm() {
           Contact me
         </h1>
         <form
-          ref={form}
-          onSubmit={sendEmail}
+          onSubmit={handleSubmit}
           className="flex flex-col items-center w-full"
         >
           <div>
@@ -108,21 +73,18 @@ export default function ContactForm() {
             className="text-center text-white w-full md:w-[674px] xl:w-[778px]
               text-[16px] xl:text-[18px] leading-6 md:leading-[30px] mb-8 drop-shadow-md"
           >
-            This form is powered by a custom backend server built with Node.js
-            and Express. Submitted messages are processed and delivered to my
-            email using Nodemailer. The server is hosted on Railway and handles
-            requests from the frontend in real time.
+            The contact backend is being migrated, so sending is temporarily
+            disabled. You can reach me via Telegram, GitHub or LinkedIn in the
+            footer.
           </p>
           <button
             type="submit"
-            disabled={isLoading}
             className="text-white w-[244px] h-14 bg-[#3b3b3b] hover:bg-[#4c4c4c] rounded-[30px]
              text-[22px] leading-[20px] font-semibold 
              active:scale-95 transition duration-200 ease-in-out
-             disabled:opacity-50 disabled:cursor-not-allowed
              md:mb-12"
           >
-            {isLoading ? "Sending..." : "Send"}
+            Send
           </button>
         </form>
       </div>
