@@ -1,5 +1,20 @@
-const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL;
-if (!API_BASE) throw new Error("NEXT_PUBLIC_API_BASE_URL is not set");
+/**
+ * Resolve the backend URL lazily, on the first request.
+ *
+ * A top-level throw breaks `next build`: Next evaluates every route module
+ * while collecting page config, so a missing variable fails the build even
+ * for `force-dynamic` pages. Reading it here also gives a clear error at
+ * request time instead of an opaque build failure.
+ */
+function getApiBase(): string {
+  const base = process.env.NEXT_PUBLIC_API_BASE_URL;
+  if (!base) {
+    throw new Error(
+      "NEXT_PUBLIC_API_BASE_URL is not set. Add it to .env.local locally and to the project environment variables on your hosting (it is inlined at build time).",
+    );
+  }
+  return base;
+}
 
 export class ApiError extends Error {
   constructor(
@@ -11,7 +26,7 @@ export class ApiError extends Error {
 }
 
 export async function apiGet<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(`${API_BASE}${path}`, {
+  const res = await fetch(`${getApiBase()}${path}`, {
     headers: { "Content-Type": "application/json", ...init?.headers },
     cache: "no-store", // для портфолио: всегда свежие данные
     ...init,
@@ -24,7 +39,7 @@ export async function apiGet<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 export async function apiPost<T>(path: string, body: unknown): Promise<T> {
-  const res = await fetch(`${API_BASE}${path}`, {
+  const res = await fetch(`${getApiBase()}${path}`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
@@ -38,7 +53,7 @@ export async function apiPost<T>(path: string, body: unknown): Promise<T> {
 }
 
 export async function apiPatch<T>(path: string, body: unknown): Promise<T> {
-  const res = await fetch(`${API_BASE}${path}`, {
+  const res = await fetch(`${getApiBase()}${path}`, {
     method: "PATCH",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
@@ -52,7 +67,7 @@ export async function apiPatch<T>(path: string, body: unknown): Promise<T> {
 }
 
 export async function apiDelete(path: string): Promise<void> {
-  const res = await fetch(`${API_BASE}${path}`, {
+  const res = await fetch(`${getApiBase()}${path}`, {
     method: "DELETE",
     cache: "no-store",
   });
