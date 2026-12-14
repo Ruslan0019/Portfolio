@@ -2,6 +2,8 @@ import "@/styles/globals.css";
 
 import Header from "@/components/Header/Header";
 import Footer from "@/components/Footer/Footer";
+import { ChatSessionProvider } from "@/components/Chat/model/ChatSessionProvider";
+import ChatWidgetMount from "@/components/Chat/ChatWidgetMount";
 
 export const metadata = {
   description:
@@ -44,9 +46,12 @@ export default function RootLayout({ children }) {
   return (
     <html lang="en">
       <body className="text-white bg-darkGray ">
-        <Header />
-        <main>{children}</main>
-        <Footer />
+        <ChatSessionProvider>
+          <Header />
+          <main>{children}</main>
+          <Footer />
+          <ChatWidgetMount />
+        </ChatSessionProvider>
       </body>
     </html>
   );

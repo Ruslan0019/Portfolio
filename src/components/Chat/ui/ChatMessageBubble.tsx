@@ -1,12 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import {
-  FiAlertCircle,
-  FiCheck,
-  FiCopy,
-  FiCpu,
-} from "react-icons/fi";
+import { FiAlertCircle, FiCheck, FiCopy, FiCpu } from "react-icons/fi";
 import type { ChatUiMessage } from "@/types/ai";
 
 interface ChatMessageBubbleProps {
@@ -69,9 +64,7 @@ export default function ChatMessageBubble({
 
   const showTyping = Boolean(message.streaming) && !message.content;
   const showIncomplete =
-    message.role === "assistant" &&
-    !message.complete &&
-    !message.streaming;
+    message.role === "assistant" && !message.complete && !message.streaming;
 
   return (
     <article
