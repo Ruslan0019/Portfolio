@@ -1,46 +1,24 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { useGeolocated } from "react-geolocated";
+import { useEffect, useState } from "react";
 import WeatherCard from "./WeatherCard";
-import {
-  fetchWeather,
-  KYIV,
-  type Coords,
-  type CurrentWeather,
-} from "@/lib/weather";
+import { fetchWeather, KYIV, type CurrentWeather } from "@/lib/weather";
 
 type WidgetState =
   | { status: "loading" }
-  | { status: "ready"; city: string; weather: CurrentWeather }
+  | { status: "ready"; weather: CurrentWeather }
   | { status: "empty" };
-
-const POSITION_OPTIONS: PositionOptions = {
-  enableHighAccuracy: false,
-  timeout: 10_000,
-  maximumAge: 10 * 60 * 1000,
-};
-
-const USER_DECISION_TIMEOUT = 8_000;
-
-// Округляем координаты до ~1 км: для погоды точнее не нужно.
-function toCoords(coords: GeolocationCoordinates): Coords {
-  return {
-    latitude: Math.round(coords.latitude * 100) / 100,
-    longitude: Math.round(coords.longitude * 100) / 100,
-  };
-}
 
 function WeatherSkeleton() {
   return (
     <div
       aria-hidden="true"
-      className="mx-auto mb-6 mt-4 flex h-[74px] w-[320px] animate-pulse items-center gap-4 rounded-2xl border border-border bg-[#272D2B] px-6 py-3"
+      className="flex animate-pulse items-center justify-center gap-1 rounded-full border border-border bg-[#2F3634] px-1.5 py-1.5 min-[360px]:gap-1.5 min-[600px]:min-w-[74px] min-[600px]:gap-2 min-[600px]:px-2.5 lg:min-w-[176px] lg:justify-start lg:gap-3 lg:rounded-2xl lg:px-4 lg:py-2"
     >
-      <div className="h-8 w-8 rounded-full bg-white/10" />
-      <div className="flex w-40 flex-col gap-2">
-        <div className="h-2.5 w-24 rounded bg-white/10" />
-        <div className="h-4 w-36 rounded bg-white/10" />
+      <div className="hidden h-4 w-4 rounded-full bg-white/10 min-[360px]:block min-[600px]:h-5 min-[600px]:w-5 lg:h-7 lg:w-7" />
+      <div className="flex flex-col gap-1">
+        <div className="hidden h-2 w-10 rounded bg-white/10 min-[600px]:block" />
+        <div className="h-3 w-7 rounded bg-white/10 min-[600px]:w-12 lg:w-24" />
       </div>
     </div>
   );
@@ -48,64 +26,20 @@ function WeatherSkeleton() {
 
 export default function WeatherWidget() {
   const [state, setState] = useState<WidgetState>({ status: "loading" });
-  const hasRequestedPosition = useRef(false);
-
-  const {
-    coords,
-    isGeolocationAvailable,
-    isGeolocationEnabled,
-    positionError,
-    getPosition,
-  } = useGeolocated({
-    positionOptions: POSITION_OPTIONS,
-    userDecisionTimeout: USER_DECISION_TIMEOUT,
-    suppressLocationOnMount: true,
-  });
 
   useEffect(() => {
-    if (!isGeolocationAvailable || hasRequestedPosition.current) return;
-    hasRequestedPosition.current = true;
-    getPosition();
-  }, [isGeolocationAvailable, getPosition]);
-
-  // Пока браузер не ответил (успех/отказ/таймаут), ждём и не показываем чужой город.
-  const isResolving =
-    isGeolocationAvailable && isGeolocationEnabled && !coords && !positionError;
-
-  useEffect(() => {
-    if (isResolving) return;
-
     const controller = new AbortController();
-    const hasDeviceLocation =
-      Boolean(coords) &&
-      isGeolocationAvailable &&
-      isGeolocationEnabled &&
-      !positionError;
 
-    const location: Coords =
-      hasDeviceLocation && coords ? toCoords(coords) : KYIV;
-    const city = hasDeviceLocation ? "Your location" : KYIV.city;
-
-    setState({ status: "loading" });
-
-    fetchWeather(location, controller.signal).then((weather) => {
+    fetchWeather(KYIV, controller.signal).then((weather) => {
       if (controller.signal.aborted) return;
-      setState(
-        weather ? { status: "ready", city, weather } : { status: "empty" },
-      );
+      setState(weather ? { status: "ready", weather } : { status: "empty" });
     });
 
     return () => controller.abort();
-  }, [
-    isResolving,
-    coords,
-    isGeolocationAvailable,
-    isGeolocationEnabled,
-    positionError,
-  ]);
+  }, []);
 
   if (state.status === "loading") return <WeatherSkeleton />;
   if (state.status === "empty") return null;
 
-  return <WeatherCard city={state.city} weather={state.weather} />;
+  return <WeatherCard city={KYIV.city} weather={state.weather} />;
 }

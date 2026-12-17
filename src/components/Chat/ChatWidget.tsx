@@ -94,7 +94,7 @@ export default function ChatWidget() {
     };
   }, [open, hiddenOnPage, closePanel]);
 
-  // На мобильном открытая панель занимает весь экран — блокируем скролл body.
+  // На мобильном открытая панель почти на весь экран — блокируем скролл body.
   useEffect(() => {
     if (!open || hiddenOnPage) return;
     if (!window.matchMedia("(max-width: 639px)").matches) return;
@@ -160,9 +160,9 @@ export default function ChatWidget() {
           id="chat-widget-panel"
           role="dialog"
           aria-label="AI-чат"
-          className={`fixed inset-0 z-[80] flex-col bg-[#202523] ${
+          className={`fixed inset-3 z-[80] flex-col overflow-hidden rounded-3xl border border-border bg-[#202523] shadow-[0_40px_100px_-20px_rgba(0,0,0,0.9)] ${
             open ? "flex chat-widget-enter" : "hidden"
-          } sm:bottom-24 sm:left-auto sm:right-6 sm:top-auto sm:h-[min(620px,calc(100dvh-8rem))] sm:w-[400px] sm:overflow-hidden sm:rounded-3xl sm:border sm:border-border sm:shadow-[0_40px_100px_-20px_rgba(0,0,0,0.9)]`}
+          } sm:bottom-24 sm:left-auto sm:right-6 sm:top-auto sm:h-[min(620px,calc(100dvh-8rem))] sm:w-[400px]`}
         >
           <ChatPanel
             session={session}

@@ -32,14 +32,14 @@ src/app/            - App Router routes
   page.js           - home page: Card, About, Interests, Projects, Skills
   contact/          - contact page (ContactForm)
   users/            - server page: apiGet('/users?page&limit') (paginated) + UserForm + UserCard
-  comments/         - server page: apiGet('/comments') + <WeatherWidget /> (Open-Meteo)
+  comments/         - server page: apiGet('/comments')
   actions/          - Server Actions (create-user.ts)
   typescript/       - learning page: new Map(), data.json
   typescript/test/  - test page
   not-found.js      - 404
 src/components/     - Header, Footer, Card, About, Interests, Projects (+ projectList.js),
                       Skills, DropdownMenu, ContactForm, UserForm, UserCard,
-                      WeatherWidget (client: geolocation + Open-Meteo, WeatherCard, lib/weather.ts)
+                      WeatherWidget (client: Open-Meteo for Kyiv, WeatherCard, lib/weather.ts)
 src/lib/            - api.ts (backend fetch client), weather.ts (Open-Meteo + Kyiv fallback),
                       generate-json.js, data.json
 src/types/          - api.ts (User, Paginated, Project, Skill, Comment)
@@ -78,8 +78,8 @@ public/             - favicons, logo.png, robots.txt
   interactivity are needed (ContactForm, UserForm, DropdownMenu).
 - Data fetching: GET in Server Components via apiGet; mutations via Server Actions calling apiPost
   (src/app/actions/*.ts). This avoids CORS entirely.
-- Exception: WeatherWidget is a client component because browser geolocation is required. It calls
-  the public Open-Meteo API directly (no key, CORS enabled) and falls back to Kyiv on denial/timeout.
+- Exception: WeatherWidget is a client component rendered in the Header. It always shows Kyiv weather
+  via the public Open-Meteo API (no key, CORS enabled) and never requests browser geolocation.
 - searchParams/params are Promises in Next 16: always await them.
 - Images are imported from public/assets and rendered through next/image.
 - Imports inside src use the @/... alias.

@@ -1,7 +1,6 @@
 import { apiGet } from "@/lib/api";
 import Link from "next/link";
 import React from "react";
-import WeatherWidget from "@/components/WeatherWidget/WeatherWidget";
 
 const LIMIT = 20;
 
@@ -30,7 +29,6 @@ async function page({ searchParams }) {
 
   return (
     <div>
-      <WeatherWidget />
       {backendDown ? (
         <div className="mx-auto my-10 max-w-xl rounded-2xl border border-border bg-[#272D2B] p-6 text-center">
           <p className="mb-2 text-2xl text-text">⚠️ Backend is unavailable</p>
