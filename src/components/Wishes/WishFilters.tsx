@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import type { SortOrder, WishSort, WishStatus } from "@/types/api";
 
@@ -35,6 +35,7 @@ export default function WishFilters({ status, q, sort, order }: WishFiltersProps
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const [search, setSearch] = useState(q);
+  const [isPending, startTransition] = useTransition();
   const isFirstRender = useRef(true);
 
   // Актуальные query-параметры для отложенного поиска (debounce).
@@ -58,8 +59,10 @@ export default function WishFilters({ status, q, sort, order }: WishFiltersProps
     }
 
     const query = params.toString();
-    router.replace(query ? `${pathname}?${query}` : pathname, {
-      scroll: false,
+    startTransition(() => {
+      router.replace(query ? `${pathname}?${query}` : pathname, {
+        scroll: false,
+      });
     });
   }
 
@@ -79,7 +82,11 @@ export default function WishFilters({ status, q, sort, order }: WishFiltersProps
   }, [search]);
 
   return (
-    <div className="mb-6 flex flex-col gap-3">
+    <div
+      className="mb-6 flex flex-col gap-3"
+      aria-busy={isPending}
+      data-pending={isPending ? "true" : undefined}
+    >
       <div
         role="tablist"
         aria-label="Фильтр по статусу"

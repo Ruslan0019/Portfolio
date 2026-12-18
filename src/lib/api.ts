@@ -26,10 +26,18 @@ export class ApiError extends Error {
 }
 
 export async function apiGet<T>(path: string, init?: RequestInit): Promise<T> {
+  const { headers, ...rest } = init ?? {};
+  const requestHeaders = new Headers(headers);
+  if (!requestHeaders.has("Content-Type")) {
+    requestHeaders.set("Content-Type", "application/json");
+  }
+
   const res = await fetch(`${getApiBase()}${path}`, {
-    headers: { "Content-Type": "application/json", ...init?.headers },
-    cache: "no-store", // для портфолио: всегда свежие данные
-    ...init,
+    ...rest,
+    headers: requestHeaders,
+    // По умолчанию всегда свежие данные. Если вызывающий код явно
+    // включает кэш (cache или next.revalidate), не перебиваем его no-store.
+    ...(rest.cache || rest.next ? {} : { cache: "no-store" as const }),
   });
   if (!res.ok) {
     const payload = await res.json().catch(() => null);

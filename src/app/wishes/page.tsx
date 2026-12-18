@@ -25,11 +25,21 @@ export const metadata: Metadata = {
 };
 
 const LIMIT = 12;
+const FETCH_TIMEOUT_MS = 8000;
 const STATUS_VALUES: WishStatus[] = ["wanted", "bought"];
 const SORT_VALUES: WishSort[] = ["createdAt", "priceCents", "priority"];
 
 type SearchParams = Record<string, string | string[] | undefined>;
 type StatusFilter = WishStatus | "all";
+
+interface WishesContentProps {
+  query: string;
+  page: number;
+  status: StatusFilter;
+  q: string;
+  sort: WishSort;
+  order: SortOrder;
+}
 
 function first(value: string | string[] | undefined): string | undefined {
   return Array.isArray(value) ? value[0] : value;
@@ -43,6 +53,79 @@ function parseStatus(value: string | undefined): StatusFilter {
 
 function parseSort(value: string | undefined): WishSort {
   return SORT_VALUES.includes(value as WishSort) ? (value as WishSort) : "createdAt";
+}
+
+function WishListSkeleton() {
+  return (
+    <div aria-hidden="true">
+      <div className="mb-4 h-4 w-24 animate-pulse rounded bg-white/10" />
+      <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
+        {Array.from({ length: 4 }).map((_, index) => (
+          <div
+            key={index}
+            className="h-48 animate-pulse rounded-2xl bg-white/5"
+          />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+async function WishesContent({
+  query,
+  page,
+  status,
+  q,
+  sort,
+  order,
+}: WishesContentProps) {
+  let data: Paginated<Wish> | null = null;
+
+  try {
+    data = await apiGet<Paginated<Wish>>(`/wishes?${query}`, {
+      signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+    });
+  } catch {
+    data = null;
+  }
+
+  if (!data) {
+    return (
+      <BackendUnavailable
+        title="⚠️ Вишлист недоступен"
+        message="Бэкенд не отвечает. Проверьте, что API запущен, и обновите страницу."
+      />
+    );
+  }
+
+  const totalPages = Math.max(1, Math.ceil(data.total / data.limit));
+  const hasFilters = status !== "all" || q.length > 0;
+
+  return (
+    <>
+      <p className="mb-4 text-sm text-textIcon">{wishCountLabel(data.total)}</p>
+
+      {data.items.length === 0 ? (
+        <WishEmptyState filtered={hasFilters} />
+      ) : (
+        <WishList wishes={data.items} />
+      )}
+
+      <Pagination
+        basePath="/wishes"
+        page={page}
+        totalPages={totalPages}
+        total={data.total}
+        unit="хотелок"
+        params={{
+          status: status === "all" ? undefined : status,
+          q: q || undefined,
+          sort: sort === "createdAt" ? undefined : sort,
+          order: sort === "createdAt" ? undefined : order,
+        }}
+      />
+    </>
+  );
 }
 
 export default async function WishesPage({
@@ -68,17 +151,6 @@ export default async function WishesPage({
   if (status !== "all") query.set("status", status);
   if (q) query.set("q", q);
 
-  let data: Paginated<Wish> | null = null;
-
-  try {
-    data = await apiGet<Paginated<Wish>>(`/wishes?${query.toString()}`);
-  } catch {
-    data = null;
-  }
-
-  const totalPages = data ? Math.max(1, Math.ceil(data.total / data.limit)) : 1;
-  const hasFilters = status !== "all" || q.length > 0;
-
   return (
     <div className="min-h-screen bg-darkGray px-6 py-10 lg:px-8">
       <div className="mx-auto flex max-w-5xl flex-col">
@@ -88,47 +160,25 @@ export default async function WishesPage({
           </p>
           <h1 className="text-3xl font-bold text-text md:text-45px">Хотелки</h1>
           <p className="mt-2 text-textIcon">
-            {data
-              ? wishCountLabel(data.total)
-              : "Список желанных вещей — и повод для подарка."}
+            Список желанных вещей — и повод для подарка.
           </p>
         </header>
 
         <WishForm />
 
         <section className="mt-8">
-          <Suspense
-            fallback={<div className="mb-6 h-24 animate-pulse rounded-xl bg-white/5" />}
-          >
-            <WishFilters status={status} q={q} sort={sort} order={order} />
-          </Suspense>
+          <WishFilters status={status} q={q} sort={sort} order={order} />
 
-          {!data ? (
-            <BackendUnavailable
-              title="⚠️ Вишлист недоступен"
-              message="Бэкенд не отвечает. Проверьте, что API запущен, и обновите страницу."
-            />
-          ) : data.items.length === 0 ? (
-            <WishEmptyState filtered={hasFilters} />
-          ) : (
-            <WishList wishes={data.items} />
-          )}
-
-          {data && (
-            <Pagination
-              basePath="/wishes"
+          <Suspense key={query.toString()} fallback={<WishListSkeleton />}>
+            <WishesContent
+              query={query.toString()}
               page={pageNumber}
-              totalPages={totalPages}
-              total={data.total}
-              unit="хотелок"
-              params={{
-                status: status === "all" ? undefined : status,
-                q: q || undefined,
-                sort: sort === "createdAt" ? undefined : sort,
-                order: sort === "createdAt" ? undefined : order,
-              }}
+              status={status}
+              q={q}
+              sort={sort}
+              order={order}
             />
-          )}
+          </Suspense>
         </section>
       </div>
 
