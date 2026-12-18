@@ -35,8 +35,8 @@ export async function apiGet<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(`${getApiBase()}${path}`, {
     ...rest,
     headers: requestHeaders,
-    // По умолчанию всегда свежие данные. Если вызывающий код явно
-    // включает кэш (cache или next.revalidate), не перебиваем его no-store.
+    // Recent data by default. If the caller explicitly opts into caching
+    // (cache or next.revalidate), we keep that instead of forcing no-store.
     ...(rest.cache || rest.next ? {} : { cache: "no-store" as const }),
   });
   if (!res.ok) {

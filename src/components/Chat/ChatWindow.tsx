@@ -5,10 +5,11 @@ import { useChatSessionContext } from "@/components/Chat/model/ChatSessionProvid
 import ChatPanel from "@/components/Chat/ui/ChatPanel";
 
 /**
- * Чат на отдельной странице `/chat`.
+ * Chat on the standalone `/chat` page.
  *
- * Логика и состояние живут в общем провайдере, поэтому при переходе на виджет
- * или обратно диалог не теряется. Здесь — только гидратация и разметка.
+ * Logic and state live in the shared provider, so navigating between the page
+ * and the floating widget never loses the conversation. This component only
+ * triggers hydration and renders the markup.
  */
 export default function ChatWindow() {
   const session = useChatSessionContext();

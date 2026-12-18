@@ -16,8 +16,8 @@ interface ChatPanelProps {
 }
 
 /**
- * Чистое представление чата: получает сессию пропсом и ничего не знает про
- * сеть. Используется страницей `/chat` и плавающим виджетом.
+ * Pure chat view: receives the session as a prop and knows nothing about the
+ * network. Shared by the `/chat` page and the floating widget.
  */
 export default function ChatPanel({
   session,
@@ -34,11 +34,11 @@ export default function ChatPanel({
 
   return (
     <section
-      aria-label="AI-чат"
+      aria-label="AI chat"
       className={
         isWidget
-          ? "flex h-full min-h-0 flex-col overflow-hidden bg-gradient-to-b from-[#2B322F] via-[#262C2A] to-[#202523]"
-          : "flex h-[calc(100dvh-220px)] min-h-[560px] max-h-[900px] flex-col overflow-hidden rounded-3xl border border-border bg-gradient-to-b from-[#2B322F] via-[#262C2A] to-[#202523] shadow-[0_40px_100px_-40px_rgba(0,0,0,0.9)] md:h-[calc(100dvh-320px)] md:min-h-[600px]"
+          ? "flex h-full min-h-0 flex-col overflow-hidden bg-surface"
+          : "flex h-[calc(100dvh-240px)] min-h-[540px] max-h-[900px] flex-col overflow-hidden rounded-2xl border border-line bg-surface/70 shadow-2xl shadow-black/30 md:h-[calc(100dvh-320px)] md:min-h-[600px]"
       }
     >
       <ChatHeader
@@ -60,7 +60,7 @@ export default function ChatPanel({
       />
 
       <div
-        className={`border-t border-border/80 bg-black/15 ${
+        className={`border-t border-line/70 bg-ink/20 ${
           isWidget ? "p-3" : "p-3 md:p-4"
         }`}
       >
@@ -70,8 +70,8 @@ export default function ChatPanel({
             actionLabel={
               session.error.retryable
                 ? session.cooldownSeconds > 0
-                  ? `Через ${session.cooldownSeconds} с`
-                  : "Повторить"
+                  ? `Retry in ${session.cooldownSeconds}s`
+                  : "Retry"
                 : undefined
             }
             actionDisabled={session.cooldownSeconds > 0}
@@ -83,7 +83,7 @@ export default function ChatPanel({
         {session.historyError && (
           <ChatAlert
             message={session.historyError}
-            actionLabel="Обновить"
+            actionLabel="Refresh"
             onAction={session.retryHistory}
             onDismiss={session.dismissHistoryError}
           />
@@ -100,13 +100,13 @@ export default function ChatPanel({
         />
 
         <p
-          className={`mt-2 text-center leading-relaxed text-textIcon/40 ${
+          className={`mt-2 text-center leading-relaxed text-muted/50 ${
             isWidget ? "text-[10px]" : "text-[11px]"
           }`}
         >
           {isWidget
-            ? "AI может ошибаться."
-            : "AI может ошибаться — проверяйте важную информацию."}
+            ? "AI can make mistakes."
+            : "AI can make mistakes — verify important information."}
         </p>
       </div>
     </section>

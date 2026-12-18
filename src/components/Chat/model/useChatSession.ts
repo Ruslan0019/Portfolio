@@ -29,11 +29,11 @@ import type {
 
 export interface UseChatSessionOptions {
   /**
-   * Загружать историю сразу при монтировании.
+   * Load history immediately on mount.
    *
-   * По умолчанию `false`: страница вызывает `ensureHydrated` сама, а виджет —
-   * только когда пользователь его открыл. Так мы не делаем лишний запрос на
-   * каждой странице сайта.
+   * Defaults to `false`: the page calls `ensureHydrated` itself, and the
+   * widget only when the user opens it. That avoids an extra request on every
+   * page of the site.
    */
   autoHydrate?: boolean;
 }
@@ -77,7 +77,7 @@ export function useChatSession({
         window.localStorage.removeItem(CHAT_STORAGE_KEY);
       }
     } catch {
-      // localStorage может быть недоступен в приватном режиме.
+      // localStorage may be unavailable in private mode.
     }
   }, []);
 
@@ -189,7 +189,7 @@ export function useChatSession({
     if (text.length > CHAT_MAX_INPUT_CHARS) {
       setChatError({
         code: "VALIDATION_FAILED",
-        message: `Сообщение длиннее ${CHAT_MAX_INPUT_CHARS} символов. Сократите текст.`,
+        message: `Message is longer than ${CHAT_MAX_INPUT_CHARS} characters. Shorten the text.`,
         retryable: false,
       });
       setFailedSend(null);
@@ -368,7 +368,7 @@ export function useChatSession({
     if (
       messages.length > 0 &&
       !window.confirm(
-        "Начать новый диалог? Текущая переписка закроется в этом окне.",
+        "Start a new conversation? The current chat will be closed in this window.",
       )
     ) {
       return;

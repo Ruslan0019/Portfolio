@@ -8,7 +8,7 @@ interface ChatMessageBubbleProps {
   message: ChatUiMessage;
 }
 
-const timeFormatter = new Intl.DateTimeFormat("ru-RU", {
+const timeFormatter = new Intl.DateTimeFormat("en-US", {
   hour: "2-digit",
   minute: "2-digit",
 });
@@ -22,12 +22,12 @@ function TypingDots() {
   return (
     <span
       className="flex h-6 items-center gap-1"
-      aria-label="AI печатает"
+      aria-label="AI is typing"
       role="status"
     >
-      <span className="h-2 w-2 animate-bounce rounded-full bg-textIcon/80 [animation-delay:-0.3s]" />
-      <span className="h-2 w-2 animate-bounce rounded-full bg-textIcon/60 [animation-delay:-0.15s]" />
-      <span className="h-2 w-2 animate-bounce rounded-full bg-textIcon/40" />
+      <span className="h-2 w-2 animate-bounce rounded-full bg-accent/80 [animation-delay:-0.3s]" />
+      <span className="h-2 w-2 animate-bounce rounded-full bg-accent/60 [animation-delay:-0.15s]" />
+      <span className="h-2 w-2 animate-bounce rounded-full bg-accent/40" />
     </span>
   );
 }
@@ -58,7 +58,7 @@ export default function ChatMessageBubble({
 
       timerRef.current = window.setTimeout(() => setCopied(false), 1600);
     } catch {
-      // Копирование недоступно (нет разрешения / http) — молча игнорируем.
+      // Clipboard is unavailable (no permission / insecure context) — ignore.
     }
   }
 
@@ -75,7 +75,7 @@ export default function ChatMessageBubble({
       {!isUser && (
         <div
           aria-hidden
-          className="mt-5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-300 to-cyan-500 text-darkGray shadow-lg shadow-emerald-500/10"
+          className="mt-5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-accent/30 bg-accent/10 text-accent"
         >
           <FiCpu size={16} />
         </div>
@@ -86,14 +86,14 @@ export default function ChatMessageBubble({
           isUser ? "items-end" : "items-start"
         }`}
       >
-        <div className="mb-1 flex items-center gap-2 px-1 text-[11px] uppercase tracking-wide text-textIcon/55">
-          <span>{isUser ? "Вы" : "AI"}</span>
+        <div className="mb-1 flex items-center gap-2 px-1 font-mono text-[10px] uppercase tracking-[0.1em] text-muted/60">
+          <span>{isUser ? "You" : "AI"}</span>
           <span className="tabular-nums normal-case tracking-normal">
             {formatTime(message.createdAt)}
           </span>
           {message.pending && (
-            <span className="normal-case tracking-normal text-textIcon/40">
-              отправка…
+            <span className="normal-case tracking-normal text-muted/40">
+              sending…
             </span>
           )}
         </div>
@@ -101,8 +101,8 @@ export default function ChatMessageBubble({
         <div
           className={`relative w-fit max-w-full rounded-2xl px-4 py-3 text-[15px] leading-7 shadow-sm ${
             isUser
-              ? "rounded-br-md bg-text text-darkGray"
-              : "rounded-bl-md border border-border bg-[#2F3634] text-text"
+              ? "rounded-br-md bg-accent text-ink"
+              : "rounded-bl-md border border-line bg-surfaceRaised text-text"
           } ${message.pending ? "opacity-75" : ""}`}
         >
           {showTyping ? (
@@ -122,7 +122,7 @@ export default function ChatMessageBubble({
           {showIncomplete && (
             <div className="mt-2 flex items-center gap-1.5 border-t border-amber-400/20 pt-2 text-xs text-amber-300/90">
               <FiAlertCircle size={13} aria-hidden />
-              Ответ неполный — его можно запросить заново
+              Incomplete answer — you can retry the request
             </div>
           )}
         </div>
@@ -131,16 +131,16 @@ export default function ChatMessageBubble({
           <button
             type="button"
             onClick={() => void copyMessage()}
-            aria-label={copied ? "Скопировано" : "Скопировать ответ"}
-            className="mt-1 flex items-center gap-1 rounded-md px-1.5 py-1 text-[11px] text-textIcon/45 transition-colors hover:bg-white/5 hover:text-textIcon"
+            aria-label={copied ? "Copied" : "Copy answer"}
+            className="mt-1 flex items-center gap-1 rounded-md px-1.5 py-1 text-[11px] text-muted/60 transition-colors hover:bg-white/5 hover:text-text"
           >
             {copied ? (
               <>
-                <FiCheck size={12} aria-hidden /> Скопировано
+                <FiCheck size={12} aria-hidden /> Copied
               </>
             ) : (
               <>
-                <FiCopy size={12} aria-hidden /> Копировать
+                <FiCopy size={12} aria-hidden /> Copy
               </>
             )}
           </button>

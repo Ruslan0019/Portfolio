@@ -31,8 +31,8 @@ export default function ChatLog({
   const lastMessage = messages[messages.length - 1];
   const lastUserId = lastMessage?.role === "user" ? lastMessage.id : null;
 
-  // Новое сообщение пользователя всегда прокручиваем вниз, даже если он читал
-  // историю: это его собственное действие.
+  // Always scroll to a new user message, even if the user was reading history:
+  // it is their own action.
   useEffect(() => {
     if (lastUserId) scrollToBottom();
   }, [lastUserId, scrollToBottom]);
@@ -50,7 +50,7 @@ export default function ChatLog({
         }`}
         style={{
           backgroundImage:
-            "radial-gradient(circle at 15% 0%, rgba(52,211,153,0.07), transparent 42%), radial-gradient(circle at 90% 100%, rgba(56,189,248,0.06), transparent 45%)",
+            "radial-gradient(circle at 15% 0%, rgba(159,216,184,0.06), transparent 42%), radial-gradient(circle at 90% 100%, rgba(159,216,184,0.03), transparent 45%)",
         }}
       >
         <div
@@ -78,8 +78,8 @@ export default function ChatLog({
         <button
           type="button"
           onClick={() => scrollToBottom(true)}
-          aria-label="Прокрутить к последнему сообщению"
-          className="absolute bottom-3 right-4 flex h-9 w-9 items-center justify-center rounded-full border border-border bg-[#2F3634] text-textIcon shadow-lg transition-colors hover:border-emerald-300/40 hover:text-emerald-200"
+          aria-label="Scroll to latest message"
+          className="absolute bottom-3 right-4 flex h-9 w-9 items-center justify-center rounded-full border border-line bg-surfaceRaised text-muted shadow-lg transition-colors hover:border-accent/40 hover:text-accent"
         >
           <FiChevronDown size={17} />
         </button>

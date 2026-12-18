@@ -5,66 +5,66 @@ test.beforeEach(async () => {
   await resetDb();
 });
 
-test('пустое название блокируется клиентской валидацией', async ({ page }) => {
+test('empty title is blocked by client validation', async ({ page }) => {
   await page.goto('/wishes');
 
   await page.getByTestId('wish-form-submit').click();
 
-  await expect(page.getByText('Введите название')).toBeVisible();
-  // Запись в БД не должна появиться
+  await expect(page.getByText('Enter a title')).toBeVisible();
+  // No database row should be created
   expect(await findAllWishes()).toHaveLength(0);
 });
 
-test('название длиннее 120 символов блокируется клиентской валидацией', async ({ page }) => {
+test('title longer than 120 characters is blocked by client validation', async ({ page }) => {
   await page.goto('/wishes');
 
   await page.getByTestId('wish-form-title').fill('a'.repeat(121));
   await page.getByTestId('wish-form-submit').click();
 
-  await expect(page.getByText('Максимум 120 символов')).toBeVisible();
+  await expect(page.getByText('Maximum 120 characters')).toBeVisible();
   expect(await findAllWishes()).toHaveLength(0);
 });
 
-test('некорректная ссылка блокируется клиентской валидацией', async ({ page }) => {
+test('invalid link is blocked by client validation', async ({ page }) => {
   await page.goto('/wishes');
 
-  await page.getByTestId('wish-form-title').fill('Товар');
+  await page.getByTestId('wish-form-title').fill('Item');
   await page.getByTestId('wish-form-url').fill('not a url');
   await page.getByTestId('wish-form-submit').click();
 
-  await expect(page.getByText('Некорректная ссылка')).toBeVisible();
+  await expect(page.getByText('Invalid link')).toBeVisible();
   expect(await findAllWishes()).toHaveLength(0);
 });
 
-test('отрицательная цена блокируется клиентской валидацией', async ({ page }) => {
+test('negative price is blocked by client validation', async ({ page }) => {
   await page.goto('/wishes');
 
-  await page.getByTestId('wish-form-title').fill('Товар');
+  await page.getByTestId('wish-form-title').fill('Item');
   await page.getByTestId('wish-form-price').fill('-5');
   await page.getByTestId('wish-form-submit').click();
 
-  await expect(page.getByText('Введите корректную цену')).toBeVisible();
+  await expect(page.getByText('Enter a valid price')).toBeVisible();
   expect(await findAllWishes()).toHaveLength(0);
 });
 
-// --- Серверная валидация (проверяем API напрямую, минуя UI) ---
+// --- Server validation (tested against the API directly, bypassing the UI) ---
 
-test('сервер отклоняет пустой payload при создании (400)', async ({ request }) => {
+test('server rejects an empty payload on create (400)', async ({ request }) => {
   const res = await request.post(`${API_BASE}/wishes`, { data: {} });
   expect(res.status()).toBe(400);
 });
 
-test('сервер отклоняет title длиннее 120 символов (400)', async ({ request }) => {
+test('server rejects a title longer than 120 characters (400)', async ({ request }) => {
   const res = await request.post(`${API_BASE}/wishes`, { data: { title: 'a'.repeat(121) } });
   expect(res.status()).toBe(400);
 });
 
-test('сервер отклоняет отрицательную цену (400)', async ({ request }) => {
+test('server rejects a negative price (400)', async ({ request }) => {
   const res = await request.post(`${API_BASE}/wishes`, { data: { title: 'X', priceCents: -1 } });
   expect(res.status()).toBe(400);
 });
 
-test('сервер отклоняет недопустимый статус при PATCH (400)', async ({ request }) => {
+test('server rejects an invalid status on PATCH (400)', async ({ request }) => {
   const wish = await seedWish({ title: 'Item' });
   const res = await request.patch(`${API_BASE}/wishes/${wish.id}`, {
     data: { status: 'unknown' },

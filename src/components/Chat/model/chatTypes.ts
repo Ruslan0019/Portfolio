@@ -2,14 +2,14 @@ import type { ChatUiMessage } from "@/types/ai";
 
 export type ChatStatus = "idle" | "sending" | "streaming" | "error";
 
-/** Ошибка, которую показываем в плашке над полем ввода. */
+/** Error shown in the banner above the composer. */
 export interface ChatErrorState {
   code: string;
   message: string;
   retryable: boolean;
 }
 
-/** Данные для повторной отправки с тем же `clientMessageId`. */
+/** Data needed to resend with the same `clientMessageId`. */
 export interface FailedSend {
   message: string;
   clientMessageId: string;
@@ -17,14 +17,14 @@ export interface FailedSend {
 }
 
 /**
- * Публичный контракт сессии чата.
+ * Public contract of the chat session.
  *
- * Модель не знает про разметку: UI только отображает состояние и вызывает
- * действия. Благодаря этому один и тот же диалог используют и страница
- * `/chat`, и плавающий виджет.
+ * The model knows nothing about markup: the UI only renders state and calls
+ * actions. That lets the `/chat` page and the floating widget share one
+ * conversation.
  */
 export interface ChatSession {
-  // Состояние
+  // State
   messages: ChatUiMessage[];
   status: ChatStatus;
   hydrating: boolean;
@@ -34,8 +34,8 @@ export interface ChatSession {
   isBusy: boolean;
   cooldownSeconds: number;
 
-  // Действия
-  /** Загружает историю один раз (идемпотентно) — страница зовёт при монтировании, виджет при открытии. */
+  // Actions
+  /** Loads history once (idempotent) — the page calls it on mount, the widget on open. */
   ensureHydrated: () => void;
   send: (text: string) => void;
   retry: () => void;

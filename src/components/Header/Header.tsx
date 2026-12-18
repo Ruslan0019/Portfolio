@@ -5,7 +5,9 @@ import Link from "next/link";
 import WeatherWidget from "@/components/WeatherWidget/WeatherWidget";
 
 const NAV_ITEMS = [
-  { href: "/contact", label: "Contact" },
+  { href: "/#work", label: "Work" },
+  { href: "/#focus", label: "Focus" },
+  { href: "/#stack", label: "Stack" },
   { href: "/wishes", label: "Wishes" },
   { href: "/chat", label: "AI Chat" },
 ] as const;
@@ -62,38 +64,41 @@ export default function Header() {
   }, []);
 
   return (
-    <header className="sticky top-0 z-50 bg-darkGray shadow-2xl pt-2 pb-3 border-b-2 border-border md:pt-3 md:pb-6">
-      <div className="px-2 min-[360px]:px-3 lg:px-8 xl:px-165">
-        <nav className="flex items-center justify-between gap-x-1 min-[360px]:gap-x-1.5 min-[600px]:gap-x-2 lg:gap-x-4">
+    <header className="sticky top-0 z-50 border-b border-line/80 bg-ink/90 backdrop-blur-xl">
+      <div className="mx-auto max-w-[1200px] px-4 py-3 md:px-8 md:py-4">
+        <nav className="flex items-center justify-between gap-x-2 min-[600px]:gap-x-4">
           <Link
             href="/"
             title="Home"
-            className="shrink-0 text-[#F5F5F0] text-3xl md:text-45px font-bold font-MAZIUS-Italic italic transform transition-transform duration-300 hover:scale-105 will-change-transform antialiased"
+            className="shrink-0 font-display text-xl italic text-text transition-opacity hover:opacity-80 md:text-2xl"
           >
-            Afanasiev Ruslan
+            Ruslan Afanasiev
           </Link>
+
           <div className="flex min-w-0 flex-1 justify-center px-0.5">
             <WeatherWidget />
           </div>
-          <div className="hidden shrink-0 flex-nowrap items-center justify-end gap-x-1 text-xs min-[500px]:flex min-[600px]:gap-x-2 min-[600px]:text-sm lg:gap-x-4 lg:text-base">
+
+          <div className="hidden shrink-0 flex-nowrap items-center justify-end gap-x-5 text-sm min-[500px]:flex lg:gap-x-7">
             {NAV_ITEMS.map((item) => (
               <Link
                 key={item.href}
                 href={item.href}
                 title={item.label}
-                className="whitespace-nowrap text-[#F5F5F0] hover:opacity-80 transition-opacity"
+                className="whitespace-nowrap text-muted transition-colors hover:text-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent"
               >
                 {item.label}
               </Link>
             ))}
           </div>
+
           <button
             type="button"
             aria-label={isMenuOpen ? "Close menu" : "Open menu"}
             aria-expanded={isMenuOpen}
             aria-controls="mobile-nav"
             onClick={() => setIsMenuOpen((open) => !open)}
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-border text-text transition-colors hover:bg-white/5 min-[360px]:h-9 min-[360px]:w-9 min-[500px]:hidden"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-line text-text transition-colors hover:bg-white/5 min-[500px]:hidden"
           >
             <BurgerIcon open={isMenuOpen} />
           </button>
@@ -101,14 +106,14 @@ export default function Header() {
 
         {isMenuOpen && (
           <div id="mobile-nav" className="min-[500px]:hidden">
-            <ul className="mt-3 flex flex-col gap-1 border-t border-border pt-3">
+            <ul className="mt-3 flex flex-col gap-1 border-t border-line pt-3">
               {NAV_ITEMS.map((item) => (
                 <li key={item.href}>
                   <Link
                     href={item.href}
                     title={item.label}
                     onClick={() => setIsMenuOpen(false)}
-                    className="block rounded-lg px-3 py-2 text-[#F5F5F0] transition-colors hover:bg-white/5"
+                    className="block rounded-lg px-3 py-2 text-sm text-text transition-colors hover:bg-white/5"
                   >
                     {item.label}
                   </Link>

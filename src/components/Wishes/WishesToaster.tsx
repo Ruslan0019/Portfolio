@@ -2,16 +2,16 @@
 
 import { Toaster } from "react-hot-toast";
 
-/** Один Toaster на всю страницу вишлиста. */
+/** Single toaster for the wishes page. */
 export default function WishesToaster() {
   return (
     <Toaster
       position="top-center"
       toastOptions={{
         style: {
-          background: "#2F3634",
+          background: "#202B27",
           color: "#F5F5F0",
-          border: "1px solid #363636",
+          border: "1px solid #2E3A35",
         },
       }}
     />

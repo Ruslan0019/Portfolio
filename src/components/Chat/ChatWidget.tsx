@@ -7,10 +7,10 @@ import { useChatSessionContext } from "./model/ChatSessionProvider";
 import ChatPanel from "./ui/ChatPanel";
 
 /**
- * Плавающий AI-чат в правом нижнем углу — на всех страницах, кроме `/chat`.
+ * Floating AI chat in the bottom-right corner — on every page except `/chat`.
  *
- * Состояние диалога берётся из общего провайдера: закрытие панели или переход
- * на другую страницу не прерывают стрим.
+ * Conversation state comes from the shared provider: closing the panel or
+ * navigating between pages does not interrupt an active stream.
  */
 export default function ChatWidget() {
   const pathname = usePathname();
@@ -19,8 +19,8 @@ export default function ChatWidget() {
   const { ensureHydrated } = session;
 
   const [open, setOpen] = useState(false);
-  // Панель монтируем при первом открытии и дальше только скрываем — так
-  // сохраняются черновик и позиция скролла.
+  // Mount the panel on first open and only hide it afterwards so the draft and
+  // scroll position survive closing and reopening.
   const [everOpened, setEverOpened] = useState(false);
   const [unread, setUnread] = useState(false);
 
@@ -48,7 +48,7 @@ export default function ChatWidget() {
     router.push("/chat");
   }, [router]);
 
-  // Бейдж «есть новый ответ»: ответ завершился, пока панель была закрыта.
+  // Unread badge: a reply finished while the panel was closed.
   useEffect(() => {
     const wasBusy =
       previousStatusRef.current === "sending" ||
@@ -68,7 +68,7 @@ export default function ChatWidget() {
     }
   }, [session.status, open, hiddenOnPage]);
 
-  // Esc и клик вне панели (только на десктопе, где она не на весь экран).
+  // Esc and click-outside (desktop only, where the panel is not full-screen).
   useEffect(() => {
     if (!open || hiddenOnPage) return;
 
@@ -94,7 +94,7 @@ export default function ChatWidget() {
     };
   }, [open, hiddenOnPage, closePanel]);
 
-  // На мобильном открытая панель почти на весь экран — блокируем скролл body.
+  // On mobile the open panel is almost full-screen — lock body scroll.
   useEffect(() => {
     if (!open || hiddenOnPage) return;
     if (!window.matchMedia("(max-width: 639px)").matches) return;
@@ -107,7 +107,7 @@ export default function ChatWidget() {
     };
   }, [open, hiddenOnPage]);
 
-  // Фокус в поле ввода при открытии (панель остаётся смонтированной).
+  // Focus the input when opening (the panel stays mounted).
   useEffect(() => {
     if (!open) return;
 
@@ -128,18 +128,18 @@ export default function ChatWidget() {
         ref={launcherRef}
         type="button"
         onClick={open ? closePanel : openPanel}
-        aria-label={open ? "Закрыть AI-чат" : "Открыть AI-чат"}
+        aria-label={open ? "Close AI chat" : "Open AI chat"}
         aria-haspopup="dialog"
         aria-expanded={open}
         aria-controls={everOpened ? "chat-widget-panel" : undefined}
-        className={`fixed bottom-[max(1rem,env(safe-area-inset-bottom))] right-4 z-[80] h-14 w-14 items-center justify-center rounded-full bg-gradient-to-br from-emerald-300 via-teal-400 to-cyan-500 text-darkGray shadow-xl shadow-emerald-500/25 transition-transform hover:scale-105 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-300 md:right-6 ${
+        className={`fixed bottom-[max(1rem,env(safe-area-inset-bottom))] right-4 z-[80] h-14 w-14 items-center justify-center rounded-full border border-accent/40 bg-accent text-ink shadow-xl shadow-black/40 transition-all hover:scale-105 hover:bg-[#b6e7cb] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent md:right-6 ${
           open ? "hidden sm:flex" : "flex"
         }`}
       >
         {session.isBusy && (
           <span
             aria-hidden
-            className="absolute inset-0 animate-ping rounded-full bg-emerald-300/30"
+            className="absolute inset-0 animate-ping rounded-full bg-accent/30"
           />
         )}
 
@@ -148,10 +148,10 @@ export default function ChatWidget() {
         {unread && !open && (
           <span
             aria-hidden
-            className="absolute -right-0.5 -top-0.5 h-3.5 w-3.5 rounded-full border-2 border-darkGray bg-emerald-400"
+            className="absolute -right-0.5 -top-0.5 h-3.5 w-3.5 rounded-full border-2 border-ink bg-amber-300"
           />
         )}
-        {unread && !open && <span className="sr-only">Есть новый ответ</span>}
+        {unread && !open && <span className="sr-only">New answer available</span>}
       </button>
 
       {everOpened && (
@@ -159,8 +159,8 @@ export default function ChatWidget() {
           ref={panelRef}
           id="chat-widget-panel"
           role="dialog"
-          aria-label="AI-чат"
-          className={`fixed inset-3 z-[80] flex-col overflow-hidden rounded-3xl border border-border bg-[#202523] shadow-[0_40px_100px_-20px_rgba(0,0,0,0.9)] ${
+          aria-label="AI chat"
+          className={`fixed inset-3 z-[80] flex-col overflow-hidden rounded-2xl border border-line bg-surface shadow-[0_40px_100px_-20px_rgba(0,0,0,0.9)] ${
             open ? "flex chat-widget-enter" : "hidden"
           } sm:bottom-24 sm:left-auto sm:right-6 sm:top-auto sm:h-[min(620px,calc(100dvh-8rem))] sm:w-[400px]`}
         >

@@ -30,7 +30,7 @@ type WishPayload = {
   note?: string | null;
 };
 
-/** На создании пустые поля просто не отправляем (бэкенд подставит defaults). */
+/** On create, omit empty fields so the backend can apply its defaults. */
 function toCreatePayload(input: WishInput): WishPayload {
   const payload: WishPayload = { title: input.title.trim() };
 
@@ -43,7 +43,7 @@ function toCreatePayload(input: WishInput): WishPayload {
   return payload;
 }
 
-/** На обновлении `null` — это команда очистить поле. */
+/** On update, `null` explicitly clears a field. */
 function toUpdatePayload(input: WishInput): WishPayload {
   return {
     title: input.title.trim(),
@@ -59,7 +59,7 @@ export async function createWish(input: WishInput): Promise<WishActionResult> {
   const title = input.title?.trim();
 
   if (!title) {
-    return { status: "error", message: "Название обязательно" };
+    return { status: "error", message: "Title is required" };
   }
 
   try {
@@ -78,7 +78,7 @@ export async function updateWish(
   const title = input.title?.trim();
 
   if (!title) {
-    return { status: "error", message: "Название обязательно" };
+    return { status: "error", message: "Title is required" };
   }
 
   try {
@@ -98,7 +98,7 @@ export async function setWishStatus(
   status: WishStatus,
 ): Promise<WishActionResult> {
   if (status !== "wanted" && status !== "bought") {
-    return { status: "error", message: "Некорректный статус" };
+    return { status: "error", message: "Invalid status" };
   }
 
   try {

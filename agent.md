@@ -11,8 +11,7 @@ forms (react-hook-form), a wishes list, and an AI chat.
 - react-hook-form, react-hot-toast, react-icons
 - API access via plain fetch in src/lib/api.ts (apiGet/apiPost), no axios
 - Language policy: ALL new code is written in TypeScript (.ts/.tsx). Do not create new .js/.jsx files.
-  Legacy .js/.jsx files still exist (pages, Footer, sections, ContactForm,
-  projects list) and should be migrated to TS when they are touched.
+  Legacy .jsx files still exist (not-found) and should be migrated to TS when touched.
 - ESLint: next/core-web-vitals
 - Path alias: @/* -> ./src/* (jsconfig.json and tsconfig.json)
 
@@ -29,16 +28,13 @@ forms (react-hook-form), a wishes list, and an AI chat.
 ## Structure
 src/app/            - App Router routes
   layout.js         - root layout: Header + Footer, SEO metadata, OpenGraph, icons
-  page.js           - home page: Card, About, Interests, Projects, Skills
-  contact/          - contact page (ContactForm)
-  wishes/           - wishes page
+  page.tsx          - redesigned home page (Hero, Focus, SelectedWork, Approach, Stack, Experience, Foundations, ConnectCta)
+  wishes/           - wishes page (full CRUD, filters, sorting, pagination)
   chat/             - AI chat page
   actions/          - Server Actions (wishes.ts)
   not-found.js      - 404
-src/components/     - Header, Footer, Card, About, Interests, Projects (+ projectList.js),
-                      Skills, ContactForm, Pagination, UI/BackendUnavailable,
-                      WeatherWidget (client: Open-Meteo for Kyiv, WeatherCard, lib/weather.ts),
-                      Chat, Wishes
+src/components/     - Header, Footer, Home/*, Chat, Wishes, Pagination, UI/BackendUnavailable,
+                      WeatherWidget (client: Open-Meteo for Kyiv, WeatherCard, lib/weather.ts)
 src/lib/            - api.ts (backend fetch client), weather.ts (Open-Meteo + Kyiv fallback),
                       wishes.ts, ai-chat.ts, error-message.ts
 src/types/          - api.ts (Paginated, Wish), ai.ts
@@ -56,7 +52,7 @@ public/             - favicons, logo.png, robots.txt
 - API base URL comes ONLY from NEXT_PUBLIC_API_BASE_URL (see .env.local / .env.example).
   Never hardcode API URLs. NEXT_PUBLIC_* is inlined at build time -> redeploy after changing it.
 - Client-side AI chat uses NEXT_PUBLIC_API_URL (backend base without /api); see .env.example.
-- Contact form: the old Railway /send endpoint is gone; sending is temporarily disabled in the UI.
+- Contact page and form were removed; contact links point to Telegram.
 - .env is an existing legacy file (off limits); .env.local overrides it locally.
 
 ## Design system (Tailwind, tailwind.config.js)
@@ -71,7 +67,7 @@ public/             - favicons, logo.png, robots.txt
 - TypeScript only: every new file is .ts/.tsx with explicit types for public props, return values
   and API payloads. Never add new .js/.jsx files; convert legacy ones when editing them.
 - App Router: components are server components by default; "use client" only when hooks or
-  interactivity are needed (ContactForm, WishForm, Chat, Header).
+  interactivity are needed (WishForm, Chat, Header).
 - Data fetching: GET in Server Components via apiGet; mutations via Server Actions calling apiPost
   (src/app/actions/*.ts). This avoids CORS entirely.
 - Exception: WeatherWidget is a client component rendered in the Header. It always shows Kyiv weather
@@ -79,7 +75,7 @@ public/             - favicons, logo.png, robots.txt
 - searchParams/params are Promises in Next 16: always await them.
 - Images are imported from public/assets and rendered through next/image.
 - Imports inside src use the @/... alias.
-- UI copy is in English; some code comments are in Russian.
+- UI copy and code comments are in English.
 - next.config.mjs: remotePatterns allow any https host; cache headers for /assets and /api.
 
 ## Pitfalls and important nuances

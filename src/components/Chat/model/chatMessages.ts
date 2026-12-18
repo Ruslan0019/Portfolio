@@ -1,17 +1,17 @@
 import type { ChatMessage, ChatUiMessage } from "@/types/ai";
 
 /**
- * Чистые переходы списка сообщений.
+ * Pure message-list transitions.
  *
- * Здесь нет React, сети и таймеров — только данные. Эти функции легко читать и
- * проверять в изоляции, а `useChatSession` остаётся оркестратором эффектов.
+ * No React, network, or timers here — only data. These functions are easy to
+ * read and test in isolation while `useChatSession` stays an effect orchestrator.
  */
 
 export interface StartExchangeInput {
   text: string;
   localUserId: string;
   assistantId: string;
-  /** При повторе пользовательское сообщение уже есть в списке. */
+  /** On retry, the user message is already in the list. */
   isRetry: boolean;
   createdAt: string;
 }
@@ -113,7 +113,7 @@ export function applyDone(
   return [...withoutPlaceholder, assistantMessage];
 }
 
-/** Оборванный ответ: сохраняем полученные дельты и помечаем неполным. */
+/** Interrupted answer: keep received deltas and mark the message incomplete. */
 export function applyInterrupted(
   messages: ChatUiMessage[],
   assistantId: string,

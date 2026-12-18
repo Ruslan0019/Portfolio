@@ -5,13 +5,13 @@ test.beforeEach(async () => {
   await resetDb();
 });
 
-test('пустая база показывает пустой штурм', async ({ page }) => {
+test('empty database shows the empty state', async ({ page }) => {
   await page.goto('/wishes');
   await expect(page.getByTestId('wish-empty')).toBeVisible();
-  await expect(page.getByText('Пока желаний нет')).toBeVisible();
+  await expect(page.getByText('No wishes yet')).toBeVisible();
 });
 
-test('создание хотелки через форму и проверка в БД', async ({ page }) => {
+test('creates a wish through the form and stores it in the database', async ({ page }) => {
   await page.goto('/wishes');
 
   await page.getByTestId('wish-form-title').fill('PlayStation 5');
@@ -21,16 +21,16 @@ test('создание хотелки через форму и проверка 
   await page.getByTestId('wish-form-note').fill('Best console');
   await page.getByTestId('wish-form-submit').click();
 
-  // Тост об успехе
-  await expect(page.getByText('Добавлено в вишлист')).toBeVisible();
+  // Success toast
+  await expect(page.getByText('Added to your wishlist')).toBeVisible();
 
-  // Новая карточка появилась в списке
+  // New card appears in the list
   const item = page
     .locator('[data-testid^="wish-item-"]')
     .filter({ hasText: 'PlayStation 5' });
   await expect(item).toBeVisible();
 
-  // Проверяем, что запись реально создана в базе
+  // Verify the row was actually created in the database
   const rows = await findAllWishes();
   expect(rows).toHaveLength(1);
   expect(rows[0].title).toBe('PlayStation 5');
@@ -41,7 +41,7 @@ test('создание хотелки через форму и проверка 
   expect(rows[0].note).toBe('Best console');
 });
 
-test('переключение статуса хотелки через кнопку', async ({ page }) => {
+test('toggles wish status from the card button', async ({ page }) => {
   const wish = await seedWish({ title: 'Item A', status: 'wanted' });
 
   await page.goto('/wishes');
@@ -49,20 +49,19 @@ test('переключение статуса хотелки через кноп
   const item = page.locator(`[data-testid="wish-item-${wish.id}"]`);
   await expect(item).toBeVisible();
 
-  // Кнопка для wanted: "Куплено"
   await item.getByTestId(`wish-item-${wish.id}-status`).click();
 
-  await expect(page.getByText('Отмечено как купленное')).toBeVisible();
+  await expect(page.getByText('Marked as bought')).toBeVisible();
 
-  // Бейдж стал "Куплено"
-  await expect(item.getByText('Куплено')).toBeVisible();
+  // Badge becomes "Bought"
+  await expect(item.getByText('Bought')).toBeVisible();
 
-  // В БД статус изменился
+  // Status changed in the database
   const row = await findWishById(wish.id);
   expect(row?.status).toBe('bought');
 });
 
-test('редактирование заметки через инлайн-форму', async ({ page }) => {
+test('edits a note through the inline form', async ({ page }) => {
   const wish = await seedWish({ title: 'Edit me', note: 'old note' });
 
   await page.goto('/wishes');
@@ -72,26 +71,26 @@ test('редактирование заметки через инлайн-фор
 
   await item.getByTestId(`wish-item-${wish.id}-edit`).click();
 
-  // В режиме редактирования карточка перестаёт иметь data-testid,
-  // поэтому компактную форму ищем по кнопке "Сохранить".
+  // In edit mode the card no longer has a data-testid, so find the compact
+  // form by its "Save" button.
   const editForm = page
     .locator('form')
-    .filter({ has: page.getByRole('button', { name: 'Сохранить' }) });
+    .filter({ has: page.getByRole('button', { name: 'Save' }) });
   await editForm.getByTestId('wish-form-note').fill('new note');
   await editForm.getByTestId('wish-form-submit').click();
 
-  await expect(page.getByText('Хотелка обновлена')).toBeVisible();
+  await expect(page.getByText('Wish updated')).toBeVisible();
 
-  // Карточка снова появилась с обновлённой заметкой
+  // Card is back with the updated note
   const updatedItem = page.locator(`[data-testid="wish-item-${wish.id}"]`);
   await expect(updatedItem.getByText('new note')).toBeVisible();
 
-  // В БД заметка обновлена
+  // Note updated in the database
   const row = await findWishById(wish.id);
   expect(row?.note).toBe('new note');
 });
 
-test('удаление хотелки с подтверждением', async ({ page }) => {
+test('deletes a wish with confirmation', async ({ page }) => {
   const wish = await seedWish({ title: 'Doomed' });
 
   await page.goto('/wishes');
@@ -102,10 +101,10 @@ test('удаление хотелки с подтверждением', async ({
   await item.getByTestId(`wish-item-${wish.id}-delete`).click();
   await item.getByTestId(`wish-item-${wish.id}-delete-confirm`).click();
 
-  await expect(page.getByText('Хотелка удалена')).toBeVisible();
+  await expect(page.getByText('Wish deleted')).toBeVisible();
   await expect(item).toHaveCount(0);
 
-  // В БД запись удалена
+  // Row removed from the database
   const rows = await findAllWishes();
   expect(rows.find((r) => r.id === wish.id)).toBeUndefined();
 });

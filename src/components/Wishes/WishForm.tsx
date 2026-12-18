@@ -15,9 +15,9 @@ interface WishFormValues {
 }
 
 interface WishFormProps {
-  /** Если передан — форма работает в режиме редактирования. */
+  /** When provided, the form is in edit mode. */
   wish?: Wish;
-  /** Компактный вид для inline-редактирования внутри карточки. */
+  /** Compact layout for inline editing inside a wish card. */
   compact?: boolean;
   onDone?: () => void;
   onCancel?: () => void;
@@ -26,7 +26,7 @@ interface WishFormProps {
 const PRIORITY_OPTIONS = [5, 4, 3, 2, 1] as const;
 
 const inputClass =
-  "w-full rounded-lg border border-border bg-[#2F3634] px-3 py-2 text-text placeholder:text-textIcon/50 focus:border-textIcon focus:outline-none";
+  "w-full rounded-xl border border-line bg-ink/50 px-3 py-2.5 text-sm text-text placeholder:text-muted/50 transition-colors focus:border-accent/60 focus:outline-none focus:ring-1 focus:ring-accent/30";
 
 function toFormValues(wish?: Wish): WishFormValues {
   return {
@@ -62,7 +62,7 @@ export default function WishForm({
       priceCents !== null &&
       (!Number.isFinite(priceCents) || priceCents < 0)
     ) {
-      setError("price", { message: "Введите корректную цену" });
+      setError("price", { message: "Enter a valid price" });
       return;
     }
 
@@ -85,7 +85,7 @@ export default function WishForm({
       return;
     }
 
-    toast.success(isEdit ? "Хотелка обновлена" : "Добавлено в вишлист");
+    toast.success(isEdit ? "Wish updated" : "Added to your wishlist");
     reset(isEdit ? toFormValues(result.data) : toFormValues());
     onDone?.();
   };
@@ -95,24 +95,28 @@ export default function WishForm({
       onSubmit={handleSubmit(onSubmit)}
       className={
         compact
-          ? "rounded-xl border border-border bg-black/20 p-4"
-          : "rounded-2xl border border-border bg-[#272D2B] p-5 md:p-6"
+          ? "rounded-xl border border-line bg-ink/40 p-4"
+          : "rounded-2xl border border-line bg-surface/70 p-5 md:p-6"
       }
       noValidate
     >
       {!compact && (
-        <h2 className="mb-4 text-xl font-bold text-text">Добавить хотелку</h2>
+        <h2 className="mb-5 font-display text-2xl leading-tight text-text">
+          Add a wish
+        </h2>
       )}
 
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-        <label className="flex flex-col gap-1 md:col-span-2">
-          <span className="text-sm text-textIcon">Название *</span>
+        <label className="flex flex-col gap-1.5 md:col-span-2">
+          <span className="text-xs uppercase tracking-[0.12em] text-muted">
+            Title *
+          </span>
           <input
             {...register("title", {
-              required: "Введите название",
-              maxLength: { value: 120, message: "Максимум 120 символов" },
+              required: "Enter a title",
+              maxLength: { value: 120, message: "Maximum 120 characters" },
             })}
-            placeholder="Например, синее платье"
+            placeholder="e.g. Mechanical keyboard"
             className={inputClass}
             data-testid="wish-form-title"
           />
@@ -121,14 +125,16 @@ export default function WishForm({
           )}
         </label>
 
-        <label className="flex flex-col gap-1 md:col-span-2">
-          <span className="text-sm text-textIcon">Ссылка</span>
+        <label className="flex flex-col gap-1.5 md:col-span-2">
+          <span className="text-xs uppercase tracking-[0.12em] text-muted">
+            Link
+          </span>
           <input
             {...register("url", {
               validate: (value) =>
                 !value.trim() ||
                 /^(https?:\/\/)?[^\s.]+\.[^\s]{2,}$/i.test(value.trim()) ||
-                "Некорректная ссылка",
+                "Invalid link",
             })}
             placeholder="example.com/item"
             className={inputClass}
@@ -139,8 +145,10 @@ export default function WishForm({
           )}
         </label>
 
-        <label className="flex flex-col gap-1">
-          <span className="text-sm text-textIcon">Цена, ₴</span>
+        <label className="flex flex-col gap-1.5">
+          <span className="text-xs uppercase tracking-[0.12em] text-muted">
+            Price (UAH)
+          </span>
           <input
             {...register("price", {
               validate: (value) => {
@@ -149,7 +157,7 @@ export default function WishForm({
                 const parsed = Number(raw);
                 return (
                   (Number.isFinite(parsed) && parsed >= 0) ||
-                  "Введите корректную цену"
+                  "Enter a valid price"
                 );
               },
             })}
@@ -163,8 +171,10 @@ export default function WishForm({
           )}
         </label>
 
-        <label className="flex flex-col gap-1">
-          <span className="text-sm text-textIcon">Насколько хочу</span>
+        <label className="flex flex-col gap-1.5">
+          <span className="text-xs uppercase tracking-[0.12em] text-muted">
+            How much I want it
+          </span>
           <select
             {...register("priority")}
             className={inputClass}
@@ -172,20 +182,22 @@ export default function WishForm({
           >
             {PRIORITY_OPTIONS.map((value) => (
               <option key={value} value={value}>
-                {value} из 5
+                {value} of 5
               </option>
             ))}
           </select>
         </label>
 
-        <label className="flex flex-col gap-1 md:col-span-2">
-          <span className="text-sm text-textIcon">Заметка</span>
+        <label className="flex flex-col gap-1.5 md:col-span-2">
+          <span className="text-xs uppercase tracking-[0.12em] text-muted">
+            Note
+          </span>
           <textarea
             {...register("note", {
-              maxLength: { value: 1000, message: "Максимум 1000 символов" },
+              maxLength: { value: 1000, message: "Maximum 1000 characters" },
             })}
             rows={2}
-            placeholder="Размер, цвет, ссылка на магазин…"
+            placeholder="Size, color, store link…"
             className={inputClass}
             data-testid="wish-form-note"
           />
@@ -199,27 +211,27 @@ export default function WishForm({
         <p className="mt-4 text-sm text-red-400">{errors.root.message}</p>
       )}
 
-      <div className="mt-4 flex flex-wrap items-center gap-3">
+      <div className="mt-5 flex flex-wrap items-center gap-3">
         <button
           type="submit"
           disabled={isSubmitting}
-          className="rounded-lg bg-text px-5 py-2 font-medium text-darkGray transition-opacity hover:opacity-85 disabled:opacity-50"
+          className="rounded-full bg-accent px-5 py-2.5 text-sm font-medium text-ink transition-colors hover:bg-[#b6e7cb] disabled:cursor-not-allowed disabled:opacity-50"
           data-testid="wish-form-submit"
         >
           {isSubmitting
-            ? "Сохраняем…"
+            ? "Saving…"
             : isEdit
-              ? "Сохранить"
-              : "Добавить"}
+              ? "Save"
+              : "Add wish"}
         </button>
 
         {isEdit && (
           <button
             type="button"
             onClick={onCancel}
-            className="rounded-lg border border-border px-5 py-2 text-textIcon hover:opacity-80"
+            className="rounded-full border border-line px-5 py-2.5 text-sm text-muted transition-colors hover:border-accent/40 hover:text-text"
           >
-            Отмена
+            Cancel
           </button>
         )}
       </div>

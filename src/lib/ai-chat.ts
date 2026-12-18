@@ -5,10 +5,10 @@ import type {
   SendChatResult,
 } from "@/types/ai";
 
-/** Совпадает с `CHAT_MAX_INPUT_CHARS` на бэкенде. */
+/** Matches `CHAT_MAX_INPUT_CHARS` on the backend. */
 export const CHAT_MAX_INPUT_CHARS = 4000;
 
-/** Ключ localStorage для восстановления последней беседы. */
+/** localStorage key for restoring the last conversation. */
 export const CHAT_STORAGE_KEY = "portfolio:ai-chat:conversationId";
 
 interface ChatApiErrorInit {
@@ -25,7 +25,7 @@ const NON_RETRYABLE_CODES = new Set([
   "AI_NOT_CONFIGURED",
 ]);
 
-/** Ошибка API с машинным кодом — по нему выбираем текст и поведение UI. */
+/** API error with a machine-readable code — drives UI text and behavior. */
 export class ChatApiError extends Error {
   readonly code: string;
   readonly statusCode?: number;
@@ -54,16 +54,16 @@ export interface ChatStreamHandlers {
 export interface SendChatInput {
   conversationId?: string;
   message: string;
-  /** Идемпотентный ключ: при повторе передаём то же значение. */
+  /** Idempotency key: resend with the same value on retry. */
   clientMessageId: string;
 }
 
 /**
- * База бэкенда без `/api`.
+ * Backend base URL without `/api`.
  *
- * По ТЗ используется NEXT_PUBLIC_API_URL, но проект уже живёт на
- * NEXT_PUBLIC_API_BASE_URL (обычно `http://localhost:3002/api`), поэтому
- * поддерживаем оба варианта и аккуратно срезаем хвост `/api`.
+ * The spec calls for NEXT_PUBLIC_API_URL, but the project already uses
+ * NEXT_PUBLIC_API_BASE_URL (usually `http://localhost:3002/api`), so both are
+ * supported and any trailing `/api` is stripped.
  */
 function getChatApiBase(): string {
   const configured =
@@ -74,7 +74,7 @@ function getChatApiBase(): string {
     throw new ChatApiError({
       code: "CONFIG_ERROR",
       message:
-        "Не задан адрес API. Добавьте NEXT_PUBLIC_API_URL (например, http://localhost:3002) в .env.local и перезапустите фронтенд.",
+        "API URL is not configured. Add NEXT_PUBLIC_API_URL (for example, http://localhost:3002) to .env.local and restart the frontend.",
       retryable: false,
     });
   }
@@ -86,41 +86,41 @@ function aiUrl(path: string): string {
   return `${getChatApiBase()}/api/ai${path}`;
 }
 
-/** Человекочитаемый текст для плашки ошибки. */
+/** Human-readable text for the error banner. */
 export function chatErrorMessage(error: unknown): string {
   if (!(error instanceof ChatApiError)) {
-    return "Не удалось получить ответ. Проверьте подключение и попробуйте ещё раз.";
+    return "Could not get a response. Check your connection and try again.";
   }
 
   switch (error.code) {
     case "CONFIG_ERROR":
       return error.message;
     case "VALIDATION_FAILED":
-      return "Сообщение не прошло проверку. Проверьте длину текста и попробуйте ещё раз.";
+      return "The message did not pass validation. Check the text length and try again.";
     case "CONVERSATION_NOT_FOUND":
-      return "Эта беседа не найдена на сервере. Следующая отправка начнёт новый диалог.";
+      return "This conversation was not found on the server. The next message will start a new chat.";
     case "CHAT_BUSY":
-      return "Предыдущий ответ ещё формируется. Подождите пару секунд и повторите.";
+      return "The previous answer is still being generated. Wait a few seconds and try again.";
     case "AI_BLOCKED":
-      return "Ответ заблокирован фильтрами безопасности. Попробуйте переформулировать вопрос.";
+      return "The answer was blocked by safety filters. Try rephrasing your question.";
     case "AI_RATE_LIMITED":
       return error.retryAfterSeconds
-        ? `Слишком много запросов. Повторить можно через ${error.retryAfterSeconds} с.`
-        : "Слишком много запросов к AI. Подождите немного и повторите.";
+        ? `Too many requests. You can try again in ${error.retryAfterSeconds}s.`
+        : "Too many AI requests. Wait a moment and try again.";
     case "AI_UPSTREAM_FAILED":
-      return "AI-сервис временно недоступен. Попробуйте ещё раз чуть позже.";
+      return "The AI service is temporarily unavailable. Try again a bit later.";
     case "AI_NOT_CONFIGURED":
-      return "AI-сервис не настроен на сервере. Сообщите об этом администратору сайта.";
+      return "The AI service is not configured on the server. Let the site administrator know.";
     case "AI_TIMEOUT":
-      return "AI-сервис не ответил вовремя. Попробуйте ещё раз.";
+      return "The AI service did not respond in time. Try again.";
     case "STREAM_INTERRUPTED":
-      return "Соединение прервалось. Уже полученный текст сохранён в сообщении.";
+      return "The connection was interrupted. The partial answer was kept in the message.";
     case "NETWORK_ERROR":
-      return "Не удалось связаться с сервером. Проверьте подключение и повторите.";
+      return "Could not reach the server. Check your connection and try again.";
     case "HTTP_ERROR":
-      return "Сервер вернул ошибку. Попробуйте повторить запрос.";
+      return "The server returned an error. Try sending the request again.";
     default:
-      return "Не удалось получить ответ. Попробуйте ещё раз.";
+      return "Could not get a response. Please try again.";
   }
 }
 
@@ -128,7 +128,7 @@ export function isAbortError(error: unknown): boolean {
   return error instanceof Error && error.name === "AbortError";
 }
 
-/** UUID v4 для `clientMessageId`; бэкенд валидирует формат через @IsUUID. */
+/** UUID v4 for `clientMessageId`; the backend validates the format with @IsUUID. */
 export function createClientMessageId(): string {
   if (
     typeof crypto !== "undefined" &&
@@ -191,8 +191,9 @@ export async function fetchChatHistory(
 }
 
 /**
- * Отправляет сообщение через SSE с фолбэком на нестримовый эндпоинт.
- * 429/409 не повторяем через второй эндпоинт: это лишний хит лимита/блокировки.
+ * Sends a message via SSE with a fallback to the non-streaming endpoint.
+ * 429/409 are not retried through the second endpoint: that would waste
+ * rate-limit or lockout budget.
  */
 export async function streamChat(
   input: SendChatInput,
@@ -228,7 +229,7 @@ export async function streamChat(
       throw error;
     }
 
-    // Бэкенд не отдал поток (или упал до заголовков) — добираем обычным POST.
+    // The backend did not stream (or failed before headers) — fall back to plain POST.
     await sendWithoutStream(input, handlers, signal);
     return;
   }
@@ -352,7 +353,7 @@ function parseFrame(frame: string): ChatStreamEvent | null {
   }
 }
 
-/** Возвращает `true`, если поток завершён событием `done`. */
+/** Returns `true` when the stream finished with a `done` event. */
 function applyEvent(
   event: ChatStreamEvent,
   handlers: ChatStreamHandlers,
@@ -453,9 +454,9 @@ function parseRetryAfter(header: string | null): number | undefined {
 }
 
 /**
- * Заголовок Retry-After недоступен из JS на другом origin, если бэкенд не
- * добавил его в Access-Control-Expose-Headers. Бэкенд дублирует секунды в
- * тексте ошибки ("Retry in 12s"), поэтому пробуем достать их оттуда.
+ * The Retry-After header is not readable from JS on another origin unless the
+ * backend exposes it via Access-Control-Expose-Headers. The backend repeats
+ * the seconds in the error text ("Retry in 12s"), so try to extract them there.
  */
 function parseRetryAfterMessage(message?: string): number | undefined {
   if (!message) return undefined;

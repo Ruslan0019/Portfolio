@@ -14,21 +14,21 @@ interface WishFiltersProps {
 }
 
 const STATUS_TABS: { value: StatusFilter; label: string }[] = [
-  { value: "all", label: "Все" },
-  { value: "wanted", label: "Хочу" },
-  { value: "bought", label: "Куплено" },
+  { value: "all", label: "All" },
+  { value: "wanted", label: "Wanted" },
+  { value: "bought", label: "Bought" },
 ];
 
 const SORT_OPTIONS = [
-  { value: "createdAt:desc", label: "Сначала новые" },
-  { value: "createdAt:asc", label: "Сначала старые" },
-  { value: "priceCents:asc", label: "Цена: по возрастанию" },
-  { value: "priceCents:desc", label: "Цена: по убыванию" },
-  { value: "priority:desc", label: "Сначала важные" },
+  { value: "createdAt:desc", label: "Newest first" },
+  { value: "createdAt:asc", label: "Oldest first" },
+  { value: "priceCents:asc", label: "Price: low to high" },
+  { value: "priceCents:desc", label: "Price: high to low" },
+  { value: "priority:desc", label: "Highest priority first" },
 ] as const;
 
 const controlClass =
-  "rounded-lg border border-border bg-[#2F3634] px-3 py-2 text-text placeholder:text-textIcon/50 focus:border-textIcon focus:outline-none";
+  "rounded-xl border border-line bg-ink/50 px-3.5 py-2.5 text-sm text-text placeholder:text-muted/50 transition-colors focus:border-accent/60 focus:outline-none focus:ring-1 focus:ring-accent/30";
 
 export default function WishFilters({ status, q, sort, order }: WishFiltersProps) {
   const router = useRouter();
@@ -38,7 +38,7 @@ export default function WishFilters({ status, q, sort, order }: WishFiltersProps
   const [isPending, startTransition] = useTransition();
   const isFirstRender = useRef(true);
 
-  // Актуальные query-параметры для отложенного поиска (debounce).
+  // Keep the latest query params for the debounced search handler.
   const searchParamsRef = useRef(searchParams);
   searchParamsRef.current = searchParams;
 
@@ -77,7 +77,7 @@ export default function WishFilters({ status, q, sort, order }: WishFiltersProps
     }, 350);
 
     return () => clearTimeout(timer);
-    // search — единственный триггер; navigate пересоздаётся каждый рендер.
+    // `search` is the only trigger; navigate is recreated on every render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [search]);
 
@@ -89,7 +89,7 @@ export default function WishFilters({ status, q, sort, order }: WishFiltersProps
     >
       <div
         role="tablist"
-        aria-label="Фильтр по статусу"
+        aria-label="Filter by status"
         className="flex flex-wrap gap-2"
       >
         {STATUS_TABS.map((tab) => {
@@ -106,10 +106,10 @@ export default function WishFilters({ status, q, sort, order }: WishFiltersProps
                   status: tab.value === "all" ? undefined : tab.value,
                 })
               }
-              className={`rounded-lg px-4 py-2 text-sm transition-colors ${
+              className={`rounded-full px-4 py-2 text-sm transition-colors ${
                 isActive
-                  ? "bg-text font-medium text-darkGray"
-                  : "border border-border text-textIcon hover:opacity-80"
+                  ? "bg-accent font-medium text-ink"
+                  : "border border-line bg-surface/60 text-muted hover:border-accent/40 hover:text-text"
               }`}
               data-testid={`wish-filter-${tab.value}`}
             >
@@ -124,8 +124,8 @@ export default function WishFilters({ status, q, sort, order }: WishFiltersProps
           type="search"
           value={search}
           onChange={(event) => setSearch(event.target.value)}
-          placeholder="Поиск по названию…"
-          aria-label="Поиск по названию"
+          placeholder="Search by title…"
+          aria-label="Search by title"
           className={`${controlClass} flex-1`}
           data-testid="wish-search"
         />
@@ -136,7 +136,7 @@ export default function WishFilters({ status, q, sort, order }: WishFiltersProps
             const [nextSort, nextOrder] = event.target.value.split(":");
             navigate({ sort: nextSort, order: nextOrder });
           }}
-          aria-label="Сортировка"
+          aria-label="Sort by"
           className={controlClass}
           data-testid="wish-sort"
         >
@@ -159,9 +159,9 @@ export default function WishFilters({ status, q, sort, order }: WishFiltersProps
                 order: undefined,
               });
             }}
-            className="rounded-lg border border-border px-4 py-2 text-sm text-textIcon hover:opacity-80"
+            className="rounded-full border border-line px-4 py-2.5 text-sm text-muted transition-colors hover:border-accent/40 hover:text-text"
           >
-            Сбросить
+            Reset
           </button>
         )}
       </div>

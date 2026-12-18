@@ -1,6 +1,6 @@
 import { Client } from 'pg';
 
-/** База тестовых данных (та же, что использует NestJS бэкенд). */
+/** Test database (the same one the NestJS backend uses). */
 export const API_BASE =
   process.env.E2E_API_BASE_URL ?? 'http://localhost:3002/api';
 
@@ -42,7 +42,7 @@ export async function connectDb(): Promise<Client> {
   return client;
 }
 
-/** Очищает таблицу wishes — каждый тест начинается с чистой БД. */
+/** Clears the wishes table — every test starts from a clean database. */
 export async function resetDb(): Promise<void> {
   const c = await connectDb();
   await c.query('DELETE FROM wishes');

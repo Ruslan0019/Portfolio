@@ -1,20 +1,20 @@
-/** Роли сообщений, которые возвращает бэкенд (`/api/ai/chat`). */
+/** Roles of messages returned by the backend (`/api/ai/chat`). */
 export type ChatRole = "user" | "assistant";
 
 export interface ChatMessage {
   id: string;
   role: ChatRole;
   content: string;
-  /** `false`, если ответ оборвался и на бэке сохранён частичным. */
+  /** `false` when the answer was cut off and stored partially on the backend. */
   complete: boolean;
   createdAt: string;
 }
 
-/** Сообщение с клиентскими флагами для стрима и оптимистичной отправки. */
+/** Message with client-side flags for streaming and optimistic sending. */
 export interface ChatUiMessage extends ChatMessage {
-  /** Текст ещё дописывается — показываем курсор/индикатор. */
+  /** Text is still streaming — show a cursor/indicator. */
   streaming?: boolean;
-  /** Пользовательское сообщение отправлено, но сервер ещё не подтвердил. */
+  /** User message was sent, but the server has not confirmed it yet. */
   pending?: boolean;
 }
 

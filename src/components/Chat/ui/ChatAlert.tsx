@@ -10,7 +10,7 @@ interface ChatAlertProps {
   onDismiss?: () => void;
 }
 
-/** Плашка ошибки над полем ввода. */
+/** Error banner shown above the message composer. */
 export default function ChatAlert({
   message,
   actionLabel,
@@ -46,7 +46,7 @@ export default function ChatAlert({
         <button
           type="button"
           onClick={onDismiss}
-          aria-label="Закрыть сообщение об ошибке"
+          aria-label="Dismiss error message"
           className="shrink-0 rounded-md p-1 text-amber-200/70 transition-colors hover:bg-amber-300/10 hover:text-amber-100"
         >
           <FiX size={15} />

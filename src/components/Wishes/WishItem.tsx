@@ -30,7 +30,7 @@ export default function WishItem({ wish }: WishItemProps) {
     setIsPending(false);
 
     if (result.status === "ok") {
-      toast.success(isBought ? "Вернули в «Хочу»" : "Отмечено как купленное");
+      toast.success(isBought ? "Moved back to Wanted" : "Marked as bought");
     } else {
       toast.error(result.message);
     }
@@ -42,7 +42,7 @@ export default function WishItem({ wish }: WishItemProps) {
     setIsPending(false);
 
     if (result.status === "ok") {
-      toast.success("Хотелка удалена");
+      toast.success("Wish deleted");
     } else {
       toast.error(result.message);
       setIsConfirmingDelete(false);
@@ -51,7 +51,7 @@ export default function WishItem({ wish }: WishItemProps) {
 
   if (isEditing) {
     return (
-      <article className="rounded-2xl border border-border bg-[#272D2B] p-5">
+      <article className="rounded-2xl border border-line bg-surface/70 p-5">
         <WishForm
           wish={wish}
           compact
@@ -64,39 +64,37 @@ export default function WishItem({ wish }: WishItemProps) {
 
   return (
     <article
-      className="flex flex-col gap-4 rounded-2xl border border-border bg-[#272D2B] p-5 transition-colors hover:border-textIcon/40"
+      className="flex flex-col gap-4 rounded-2xl border border-line bg-surface/60 p-5 transition-colors hover:border-accent/35 hover:bg-surface"
       data-testid={`wish-item-${wish.id}`}
     >
       <div className="flex items-start justify-between gap-3">
         <h3
-          className={`text-lg font-semibold text-text ${
+          className={`font-sans text-lg font-semibold not-italic text-text ${
             isBought ? "line-through opacity-60" : ""
           }`}
         >
           {wish.title}
         </h3>
         <span
-          className={`shrink-0 rounded-full border px-3 py-1 text-xs ${
+          className={`shrink-0 rounded-full border px-3 py-1 font-mono text-[10px] uppercase tracking-[0.08em] ${
             isBought
-              ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-300"
-              : "border-border bg-black/20 text-textIcon"
+              ? "border-accent/30 bg-accent/10 text-accent"
+              : "border-line bg-ink/40 text-muted"
           }`}
         >
           {WISH_STATUS_LABELS[wish.status]}
         </span>
       </div>
 
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-textIcon">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-muted">
         {price && <span className="text-base font-semibold text-text">{price}</span>}
         {wish.priority != null && (
           <span
-            title={`Приоритет ${wish.priority} из 5`}
-            aria-label={`Приоритет ${wish.priority} из 5`}
+            title={`Priority ${wish.priority} of 5`}
+            aria-label={`Priority ${wish.priority} of 5`}
           >
-            <span className="text-amber-300">
-              {"★".repeat(wish.priority)}
-            </span>
-            <span className="text-textIcon/30">
+            <span className="text-accent">{"★".repeat(wish.priority)}</span>
+            <span className="text-line">
               {"★".repeat(5 - wish.priority)}
             </span>
           </span>
@@ -104,39 +102,41 @@ export default function WishItem({ wish }: WishItemProps) {
         {date && <span>{date}</span>}
       </div>
 
-      {wish.note && <p className="text-sm text-textIcon">{wish.note}</p>}
+      {wish.note && (
+        <p className="text-sm leading-relaxed text-muted">{wish.note}</p>
+      )}
 
       {wish.url && (
         <a
           href={wish.url}
           target="_blank"
           rel="noopener noreferrer"
-          className="w-fit text-sm text-cyan-400 hover:underline"
+          className="w-fit text-sm text-accent underline-offset-4 hover:underline"
         >
-          Открыть ссылку ↗
+          Open link ↗
         </a>
       )}
 
       {isConfirmingDelete ? (
-        <div className="rounded-xl border border-red-500/40 bg-red-500/10 p-3">
-          <p className="mb-3 text-sm text-text">Удалить «{wish.title}»?</p>
+        <div className="rounded-xl border border-red-400/30 bg-red-400/10 p-3">
+          <p className="mb-3 text-sm text-text">Delete “{wish.title}”?</p>
           <div className="flex gap-2">
             <button
               type="button"
               onClick={confirmDelete}
               disabled={isPending}
-              className="rounded-lg bg-red-500 px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
+              className="rounded-full bg-red-500 px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
               data-testid={`wish-item-${wish.id}-delete-confirm`}
             >
-              Да, удалить
+              Yes, delete
             </button>
             <button
               type="button"
               onClick={() => setIsConfirmingDelete(false)}
               disabled={isPending}
-              className="rounded-lg border border-border px-4 py-2 text-sm text-textIcon disabled:opacity-50"
+              className="rounded-full border border-line px-4 py-2 text-sm text-muted disabled:opacity-50"
             >
-              Отмена
+              Cancel
             </button>
           </div>
         </div>
@@ -146,28 +146,28 @@ export default function WishItem({ wish }: WishItemProps) {
             type="button"
             onClick={toggleStatus}
             disabled={isPending}
-            className="rounded-lg border border-border px-4 py-2 text-sm text-text transition-colors hover:border-emerald-500/60 hover:text-emerald-300 disabled:opacity-50"
+            className="rounded-full border border-line px-4 py-2 text-sm text-text transition-colors hover:border-accent/50 hover:bg-accent/10 hover:text-accent disabled:opacity-50"
             data-testid={`wish-item-${wish.id}-status`}
           >
-            {isBought ? "Вернуть в «Хочу»" : "Куплено"}
+            {isBought ? "Move back to Wanted" : "Mark as bought"}
           </button>
           <button
             type="button"
             onClick={() => setIsEditing(true)}
             disabled={isPending}
-            className="rounded-lg border border-border px-4 py-2 text-sm text-textIcon hover:opacity-80 disabled:opacity-50"
+            className="rounded-full border border-line px-4 py-2 text-sm text-muted transition-colors hover:border-accent/40 hover:text-text disabled:opacity-50"
             data-testid={`wish-item-${wish.id}-edit`}
           >
-            Изменить
+            Edit
           </button>
           <button
             type="button"
             onClick={() => setIsConfirmingDelete(true)}
             disabled={isPending}
-            className="rounded-lg border border-red-500/30 px-4 py-2 text-sm text-red-300 hover:bg-red-500/10 disabled:opacity-50"
+            className="rounded-full border border-red-400/30 px-4 py-2 text-sm text-red-300 transition-colors hover:bg-red-400/10 disabled:opacity-50"
             data-testid={`wish-item-${wish.id}-delete`}
           >
-            Удалить
+            Delete
           </button>
         </div>
       )}

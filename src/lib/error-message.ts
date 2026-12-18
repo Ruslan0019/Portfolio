@@ -1,12 +1,12 @@
 import { ApiError } from "@/lib/api";
 
 /**
- * Превращает ошибку API в человекочитаемое сообщение.
- * Используется в Server Actions, чтобы не дублировать разбор payload.
+ * Turns an API error into a human-readable message.
+ * Used by Server Actions so payload parsing stays in one place.
  */
 export function getApiErrorMessage(
   error: unknown,
-  fallback = "Не удалось выполнить запрос",
+  fallback = "Could not complete the request",
 ): string {
   if (error instanceof ApiError) {
     const payload = error.payload as { message?: string | string[] } | null;
@@ -22,5 +22,5 @@ export function getApiErrorMessage(
     return error.message;
   }
 
-  return "Сеть недоступна, попробуйте ещё раз";
+  return "Network unavailable — please try again";
 }

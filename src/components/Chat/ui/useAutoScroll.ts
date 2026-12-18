@@ -2,14 +2,14 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
-/** Насколько близко к низу считается «пользователь читает последнее сообщение». */
+/** Distance from the bottom that still counts as "following the latest message". */
 const BOTTOM_THRESHOLD_PX = 100;
 
 /**
- * Скролл лога сообщений.
+ * Message log scrolling.
  *
- * Автоскролл срабатывает только если пользователь уже был внизу — иначе он
- * читает историю и не должен дёргаться на каждой дельте стрима.
+ * Auto-scroll only runs when the user is already at the bottom — otherwise
+ * they are reading history and should not be yanked on every stream delta.
  */
 export function useAutoScroll(dependency: unknown) {
   const scrollRef = useRef<HTMLDivElement>(null);

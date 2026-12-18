@@ -13,7 +13,7 @@ function WeatherSkeleton() {
   return (
     <div
       aria-hidden="true"
-      className="flex animate-pulse items-center justify-center gap-1 rounded-full border border-border bg-[#2F3634] px-1.5 py-1.5 min-[360px]:gap-1.5 min-[600px]:min-w-[74px] min-[600px]:gap-2 min-[600px]:px-2.5 lg:min-w-[176px] lg:justify-start lg:gap-3 lg:rounded-2xl lg:px-4 lg:py-2"
+      className="flex animate-pulse items-center justify-center gap-1 rounded-full border border-line bg-surfaceRaised px-1.5 py-1.5 min-[360px]:gap-1.5 min-[600px]:min-w-[74px] min-[600px]:gap-2 min-[600px]:px-2.5 lg:min-w-[176px] lg:justify-start lg:gap-3 lg:rounded-2xl lg:px-4 lg:py-2"
     >
       <div className="hidden h-4 w-4 rounded-full bg-white/10 min-[360px]:block min-[600px]:h-5 min-[600px]:w-5 lg:h-7 lg:w-7" />
       <div className="flex flex-col gap-1">

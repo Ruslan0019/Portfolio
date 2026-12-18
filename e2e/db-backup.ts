@@ -3,9 +3,8 @@ import { join } from 'node:path';
 import { connectDb } from './db';
 
 /**
- * Дампит все таблицы публичной схемы (projects, skills, users, wishes)
- * в JSON-файл. Используется как globalSetup для Playwright: бэкап
- * создаётся до начала тестов, чтобы можно было восстановить БД.
+ * Dumps every table in the public schema to a JSON file. Used as Playwright's
+ * globalSetup: a backup is created before tests so it can be restored later.
  */
 export async function backupDatabase(): Promise<void> {
   const client = await connectDb();

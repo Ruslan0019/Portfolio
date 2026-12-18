@@ -5,31 +5,31 @@ import { FiCode, FiCpu, FiMessageCircle, FiZap } from "react-icons/fi";
 interface ChatEmptyStateProps {
   onSelect: (prompt: string) => void;
   disabled?: boolean;
-  /** Компактный вариант для плавающего виджета. */
+  /** Compact variant for the floating widget. */
   compact?: boolean;
 }
 
 const SUGGESTIONS = [
   {
     icon: FiMessageCircle,
-    title: "Знакомство",
-    prompt: "Привет! Что ты умеешь и чем можешь помочь?",
+    title: "Introduction",
+    prompt: "Hi! What can you do and how can you help me?",
   },
   {
     icon: FiCode,
-    title: "Идея пет-проекта",
+    title: "Side project idea",
     prompt:
-      "Предложи идею небольшого пет-проекта для портфолио full-stack разработчика.",
+      "Suggest a small side-project idea for a full-stack developer portfolio.",
   },
   {
     icon: FiZap,
-    title: "Объясни просто",
-    prompt: "Объясни простыми словами, чем отличаются SSR и SSG.",
+    title: "Explain simply",
+    prompt: "Explain the difference between SSR and SSG in simple terms.",
   },
   {
     icon: FiCpu,
-    title: "Совет по обучению",
-    prompt: "Дай практический совет, как эффективнее изучать TypeScript.",
+    title: "Learning advice",
+    prompt: "Give a practical tip on how to learn TypeScript more effectively.",
   },
 ] as const;
 
@@ -45,11 +45,7 @@ export default function ChatEmptyState({
       <div className="m-auto flex w-full max-w-2xl flex-col items-center text-center">
         <div className={compact ? "relative mb-3" : "relative mb-4"}>
           <div
-            aria-hidden
-            className="absolute inset-0 rounded-full bg-emerald-400/25 blur-2xl"
-          />
-          <div
-            className={`relative flex items-center justify-center rounded-3xl bg-gradient-to-br from-emerald-300 via-teal-400 to-cyan-500 text-darkGray shadow-xl shadow-emerald-500/20 ${
+            className={`relative flex items-center justify-center rounded-2xl border border-accent/30 bg-accent/10 text-accent ${
               compact ? "h-11 w-11" : "h-14 w-14"
             }`}
           >
@@ -58,20 +54,20 @@ export default function ChatEmptyState({
         </div>
 
         <h2
-          className={`max-w-md font-bold not-italic text-text ${
+          className={`max-w-md font-display leading-tight text-text ${
             compact ? "text-lg" : "text-2xl"
           }`}
         >
-          Чем могу помочь?
+          How can I help?
         </h2>
         <p
-          className={`mt-1.5 max-w-md leading-relaxed text-textIcon ${
+          className={`mt-2 max-w-md leading-relaxed text-muted ${
             compact ? "text-xs" : "text-sm"
           }`}
         >
           {compact
-            ? "Задайте вопрос — ответ появится здесь."
-            : "Задайте вопрос — ответ будет появляться здесь по мере генерации. История беседы сохранится на сервере."}
+            ? "Ask a question — the answer will appear here."
+            : "Ask a question — the answer will stream in here, and the conversation history is stored on the server."}
         </p>
 
         <div
@@ -88,9 +84,9 @@ export default function ChatEmptyState({
                 type="button"
                 disabled={disabled}
                 onClick={() => onSelect(suggestion.prompt)}
-                className="group flex items-start gap-2.5 rounded-2xl border border-border bg-white/[0.03] p-3 text-left transition-all duration-200 hover:-translate-y-0.5 hover:border-emerald-300/40 hover:bg-emerald-300/[0.06] disabled:pointer-events-none disabled:opacity-50 sm:gap-3 sm:p-3.5"
+                className="group flex items-start gap-2.5 rounded-2xl border border-line bg-ink/40 p-3 text-left transition-colors hover:border-accent/40 hover:bg-surfaceRaised disabled:pointer-events-none disabled:opacity-50 sm:gap-3 sm:p-3.5"
               >
-                <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-text/5 text-textIcon transition-colors group-hover:bg-emerald-300/10 group-hover:text-emerald-200">
+                <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-line bg-ink/50 text-muted transition-colors group-hover:border-accent/30 group-hover:text-accent">
                   <Icon size={15} />
                 </span>
                 <span className="min-w-0">
@@ -98,7 +94,7 @@ export default function ChatEmptyState({
                     {suggestion.title}
                   </span>
                   {!compact && (
-                    <span className="mt-0.5 hidden text-xs leading-relaxed text-textIcon/80 sm:block">
+                    <span className="mt-0.5 hidden text-xs leading-relaxed text-muted/80 sm:block">
                       {suggestion.prompt}
                     </span>
                   )}
@@ -109,8 +105,8 @@ export default function ChatEmptyState({
         </div>
 
         {!compact && (
-          <p className="mt-4 hidden text-[11px] uppercase tracking-[0.2em] text-textIcon/50 sm:block">
-            Streaming · История · Повтор без дублей
+          <p className="mt-4 hidden font-mono text-[10px] uppercase tracking-[0.2em] text-muted/50 sm:block">
+            Streaming · History · Idempotent retries
           </p>
         )}
       </div>

@@ -5,11 +5,10 @@ import { useChatSession } from "./useChatSession";
 import type { ChatSession } from "./chatTypes";
 
 /**
- * Одна сессия чата на всё приложение.
+ * One chat session for the whole application.
  *
- * Провайдер живёт в корневом layout, поэтому диалог не прерывается при
- * переходах между страницами, а страница `/chat` и плавающий виджет видят
- * одно и то же состояние.
+ * The provider lives in the root layout so conversations survive page
+ * transitions, and the `/chat` page and floating widget see the same state.
  */
 const ChatSessionContext = createContext<ChatSession | null>(null);
 
@@ -28,7 +27,7 @@ export function useChatSessionContext(): ChatSession {
 
   if (!session) {
     throw new Error(
-      "useChatSessionContext должен вызываться внутри <ChatSessionProvider>",
+      "useChatSessionContext must be called inside <ChatSessionProvider>",
     );
   }
 

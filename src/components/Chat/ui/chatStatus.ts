@@ -5,7 +5,7 @@ export interface ChatStatusView {
   dotClass: string;
 }
 
-/** Подпись и цвет точки статуса — одна точка правды для страницы и виджета. */
+/** Status label and dot color — one source of truth for page and widget. */
 export function getChatStatusView({
   hydrating,
   status,
@@ -17,31 +17,31 @@ export function getChatStatusView({
 }): ChatStatusView {
   if (hydrating) {
     return {
-      label: "Загружаю историю…",
-      dotClass: "bg-textIcon/60 animate-pulse",
+      label: "Loading history…",
+      dotClass: "bg-muted/60 animate-pulse",
     };
   }
 
   switch (status) {
     case "sending":
       return {
-        label: "Отправляю сообщение…",
+        label: "Sending message…",
         dotClass: "bg-amber-300 animate-pulse",
       };
     case "streaming":
       return {
-        label: "Печатает…",
+        label: "Generating…",
         dotClass: "bg-amber-300 animate-pulse",
       };
     case "error":
       return {
-        label: errorRetryable ? "Ошибка — можно повторить" : "Ошибка",
+        label: errorRetryable ? "Error — retry available" : "Error",
         dotClass: "bg-red-400",
       };
     default:
       return {
-        label: "Онлайн",
-        dotClass: "bg-emerald-400",
+        label: "Online",
+        dotClass: "bg-accent",
       };
   }
 }

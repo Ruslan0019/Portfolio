@@ -1,6 +1,6 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
-  // Оптимизация изображений
+  // Image optimization
   images: {
     formats: ["image/avif", "image/webp"],
     remotePatterns: [
@@ -9,20 +9,20 @@ const nextConfig = {
         hostname: "**",
       },
     ],
-    // Увеличиваем кэширование изображений
-    minimumCacheTTL: 60 * 60 * 24 * 365, // 1 год
+    // Increase the cache lifetime
+    minimumCacheTTL: 60 * 60 * 24 * 365, // 1 year
   },
 
-  // Компрессия Gzip (по умолчанию включена)
+  // Gzip compression (enabled by default)
   compress: true,
 
-  // Реактивная загрузка страниц
+  // React strict mode
   reactStrictMode: true,
 
-  // Оптимизация для производства
+  // Production optimizations
   productionBrowserSourceMaps: false,
 
-  // Headers для кэширования
+  // Cache headers
   async headers() {
     return [
       {
@@ -46,7 +46,7 @@ const nextConfig = {
     ];
   },
 
-  // Редиректы (удалить неиспользуемые страницы)
+  // Redirects for retired pages
   async redirects() {
     return [
       {
