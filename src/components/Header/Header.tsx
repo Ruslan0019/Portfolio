@@ -6,7 +6,6 @@ import WeatherWidget from "@/components/WeatherWidget/WeatherWidget";
 
 const NAV_ITEMS = [
   { href: "/contact", label: "Contact" },
-  { href: "/comments", label: "comments" },
   { href: "/wishes", label: "Wishes" },
   { href: "/chat", label: "AI Chat" },
 ] as const;

@@ -33,7 +33,6 @@ export interface ChatSession {
   historyError: string | null;
   isBusy: boolean;
   cooldownSeconds: number;
-  canRetry: boolean;
 
   // Действия
   /** Загружает историю один раз (идемпотентно) — страница зовёт при монтировании, виджет при открытии. */

@@ -432,7 +432,6 @@ export function useChatSession({
     historyError,
     isBusy,
     cooldownSeconds,
-    canRetry: failedSend !== null && cooldownSeconds === 0,
     ensureHydrated,
     send,
     retry,

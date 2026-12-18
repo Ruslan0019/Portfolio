@@ -65,7 +65,7 @@ export interface SendChatInput {
  * NEXT_PUBLIC_API_BASE_URL (обычно `http://localhost:3002/api`), поэтому
  * поддерживаем оба варианта и аккуратно срезаем хвост `/api`.
  */
-export function getChatApiBase(): string {
+function getChatApiBase(): string {
   const configured =
     process.env.NEXT_PUBLIC_API_URL?.trim() ||
     process.env.NEXT_PUBLIC_API_BASE_URL?.trim();
@@ -236,7 +236,7 @@ export async function streamChat(
   await consumeStream(response.body, handlers, signal);
 }
 
-export async function sendWithoutStream(
+async function sendWithoutStream(
   input: SendChatInput,
   handlers: ChatStreamHandlers,
   signal: AbortSignal,
