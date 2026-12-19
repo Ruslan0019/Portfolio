@@ -98,26 +98,11 @@ export const skillGroups: SkillGroup[] = [
   },
   {
     label: "Backend",
-    skills: [
-      "Node.js",
-      "NestJS",
-      "Fastify",
-      "REST APIs",
-      "PostgreSQL",
-      "TypeORM",
-      "MongoDB",
-    ],
+    skills: ["Node.js", "NestJS"],
   },
   {
     label: "Frontend",
-    skills: [
-      "Next.js",
-      "React",
-      "TypeScript",
-      "JavaScript",
-      "Tailwind CSS",
-      "Nuxt.js",
-    ],
+    skills: ["Next.js", "React", "TypeScript"],
   },
   {
     label: "Infrastructure & delivery",

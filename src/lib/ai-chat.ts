@@ -1,7 +1,10 @@
 import type {
+  AiModelInfo,
+  AiModelsResponse,
   ChatHistory,
   ChatMessage,
   ChatStreamEvent,
+  ModelAttempt,
   SendChatResult,
 } from "@/types/ai";
 
@@ -10,6 +13,9 @@ export const CHAT_MAX_INPUT_CHARS = 4000;
 
 /** localStorage key for restoring the last conversation. */
 export const CHAT_STORAGE_KEY = "portfolio:ai-chat:conversationId";
+
+/** localStorage key for restoring the preferred chat model. */
+export const CHAT_MODEL_STORAGE_KEY = "portfolio:ai-chat:model";
 
 interface ChatApiErrorInit {
   code: string;
@@ -47,6 +53,8 @@ export interface ChatStreamHandlers {
     conversationId: string;
     userMessage: ChatMessage;
   }) => void;
+  /** Called before each model attempt, including live failover switches. */
+  onModel: (attempt: ModelAttempt) => void;
   onDelta: (text: string) => void;
   onDone: (assistantMessage: ChatMessage | null) => void;
 }
@@ -56,6 +64,8 @@ export interface SendChatInput {
   message: string;
   /** Idempotency key: resend with the same value on retry. */
   clientMessageId: string;
+  /** Preferred catalog model key; omitted = backend default. */
+  model?: string;
 }
 
 /**
@@ -86,6 +96,23 @@ function aiUrl(path: string): string {
   return `${getChatApiBase()}/api/ai${path}`;
 }
 
+/** Formats a retry delay: `45s`, `5m 10s`, `20h 21m`, `1d 4h`. */
+export function formatDuration(totalSeconds: number): string {
+  const seconds = Math.max(0, Math.ceil(totalSeconds));
+
+  if (seconds < 60) return `${seconds}s`;
+
+  const days = Math.floor(seconds / 86400);
+  const hours = Math.floor((seconds % 86400) / 3600);
+  const minutes = Math.floor((seconds % 3600) / 60);
+  const secs = seconds % 60;
+
+  if (days > 0) return hours > 0 ? `${days}d ${hours}h` : `${days}d`;
+  if (hours > 0) return minutes > 0 ? `${hours}h ${minutes}m` : `${hours}h`;
+
+  return secs > 0 ? `${minutes}m ${secs}s` : `${minutes}m`;
+}
+
 /** Human-readable text for the error banner. */
 export function chatErrorMessage(error: unknown): string {
   if (!(error instanceof ChatApiError)) {
@@ -105,8 +132,12 @@ export function chatErrorMessage(error: unknown): string {
       return "The answer was blocked by safety filters. Try rephrasing your question.";
     case "AI_RATE_LIMITED":
       return error.retryAfterSeconds
-        ? `Too many requests. You can try again in ${error.retryAfterSeconds}s.`
+        ? `Too many requests. Try again in ${formatDuration(error.retryAfterSeconds)}.`
         : "Too many AI requests. Wait a moment and try again.";
+    case "AI_QUOTA_EXHAUSTED":
+      return error.retryAfterSeconds
+        ? `All AI models have reached their usage limits. Try again in ${formatDuration(error.retryAfterSeconds)}.`
+        : "All AI models have reached their usage limits. Try again later.";
     case "AI_UPSTREAM_FAILED":
       return "The AI service is temporarily unavailable. Try again a bit later.";
     case "AI_NOT_CONFIGURED":
@@ -161,6 +192,36 @@ export function createClientMessageId(): string {
     hex.slice(16, 20),
     hex.slice(20),
   ].join("-");
+}
+
+/** Fetches the catalog of available models (providers without keys are omitted). */
+export async function fetchAiModels(
+  signal?: AbortSignal,
+): Promise<AiModelsResponse> {
+  let response: Response;
+
+  try {
+    response = await fetch(aiUrl("/models"), {
+      method: "GET",
+      headers: { Accept: "application/json" },
+      cache: "no-store",
+      signal,
+    });
+  } catch (error) {
+    throw networkError(error);
+  }
+
+  if (!response.ok) {
+    throw await readErrorResponse(response);
+  }
+
+  const data = (await response.json()) as Partial<AiModelsResponse>;
+
+  return {
+    defaultModel:
+      typeof data.defaultModel === "string" ? data.defaultModel : null,
+    models: Array.isArray(data.models) ? data.models : [],
+  };
 }
 
 export async function fetchChatHistory(
@@ -224,6 +285,8 @@ export async function streamChat(
       response.status === 429 ||
       response.status === 409 ||
       error.code === "AI_RATE_LIMITED" ||
+      error.code === "AI_QUOTA_EXHAUSTED" ||
+      error.code === "AI_NOT_CONFIGURED" ||
       error.code === "CHAT_BUSY"
     ) {
       throw error;
@@ -264,6 +327,13 @@ async function sendWithoutStream(
   }
 
   const data = (await response.json()) as SendChatResult;
+
+  if (data.model) {
+    handlers.onModel({
+      model: data.model,
+      fallback: Boolean(input.model && input.model !== data.model.key),
+    });
+  }
 
   handlers.onMeta({
     conversationId: data.conversationId,
@@ -365,6 +435,16 @@ function applyEvent(
         userMessage: event.userMessage,
       });
       return false;
+    case "model": {
+      const model: AiModelInfo = {
+        key: event.modelKey,
+        provider: event.provider,
+        modelId: event.modelId,
+        label: event.modelLabel || event.modelKey,
+      };
+      handlers.onModel({ model, fallback: Boolean(event.fallback) });
+      return false;
+    }
     case "delta":
       if (typeof event.text === "string" && event.text.length > 0) {
         handlers.onDelta(event.text);
@@ -381,6 +461,10 @@ function applyEvent(
           typeof event.statusCode === "number" ? event.statusCode : undefined,
         message:
           typeof event.message === "string" ? event.message : undefined,
+        retryAfterSeconds:
+          typeof event.retryAfterSeconds === "number"
+            ? event.retryAfterSeconds
+            : undefined,
       });
     default:
       return false;
@@ -402,6 +486,7 @@ async function readErrorResponse(response: Response): Promise<ChatApiError> {
           code?: unknown;
           message?: unknown;
           statusCode?: unknown;
+          retryAfterSeconds?: unknown;
         })
       : null;
 
@@ -411,7 +496,14 @@ async function readErrorResponse(response: Response): Promise<ChatApiError> {
       : codeFromStatus(response.status);
   const payloadMessage =
     typeof data?.message === "string" ? data.message : undefined;
+  const bodyRetryAfterSeconds =
+    typeof data?.retryAfterSeconds === "number" &&
+    Number.isFinite(data.retryAfterSeconds) &&
+    data.retryAfterSeconds > 0
+      ? Math.max(1, Math.ceil(data.retryAfterSeconds))
+      : undefined;
   const retryAfterSeconds =
+    bodyRetryAfterSeconds ??
     parseRetryAfter(response.headers.get("Retry-After")) ??
     parseRetryAfterMessage(payloadMessage) ??
     (code === "AI_RATE_LIMITED" ? 30 : undefined);

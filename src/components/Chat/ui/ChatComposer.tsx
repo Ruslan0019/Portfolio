@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { FiSend, FiSquare } from "react-icons/fi";
+import { formatDuration } from "@/lib/ai-chat";
 
 interface ChatComposerProps {
   /** Called only with non-empty text; the draft is cleared here. */
@@ -143,7 +144,7 @@ export default function ChatComposer({
 
       {cooldownSeconds > 0 && (
         <p className="mt-2 px-1 text-center text-xs text-amber-300/90">
-          You can send again in {cooldownSeconds}s.
+          You can send again in {formatDuration(cooldownSeconds)}.
         </p>
       )}
     </form>

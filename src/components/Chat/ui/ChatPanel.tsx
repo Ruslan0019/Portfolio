@@ -1,11 +1,12 @@
 "use client";
 
-import { CHAT_MAX_INPUT_CHARS } from "@/lib/ai-chat";
+import { CHAT_MAX_INPUT_CHARS, formatDuration } from "@/lib/ai-chat";
 import type { ChatSession } from "../model/chatTypes";
 import ChatAlert from "./ChatAlert";
 import ChatComposer from "./ChatComposer";
 import ChatHeader from "./ChatHeader";
 import ChatLog from "./ChatLog";
+import ChatModelBar from "./ChatModelBar";
 import { getChatStatusView } from "./chatStatus";
 
 interface ChatPanelProps {
@@ -26,10 +27,16 @@ export default function ChatPanel({
   onExpand,
 }: ChatPanelProps) {
   const isWidget = variant === "widget";
+  const modelsUnavailable =
+    session.modelsLoaded &&
+    session.models.length === 0 &&
+    !session.modelsError;
   const statusView = getChatStatusView({
     hydrating: session.hydrating,
     status: session.status,
     errorRetryable: session.error?.retryable ?? false,
+    modelLabel: session.activeModel?.label ?? null,
+    modelsUnavailable,
   });
 
   return (
@@ -48,6 +55,19 @@ export default function ChatPanel({
         onNewChat={session.newChat}
         onClose={onClose}
         onExpand={onExpand}
+      />
+
+      <ChatModelBar
+        models={session.models}
+        modelsLoaded={session.modelsLoaded}
+        modelsError={session.modelsError}
+        selectedModel={session.selectedModel}
+        activeModel={session.activeModel}
+        fallbackNotice={session.fallbackNotice}
+        disabled={session.isBusy || session.hydrating}
+        compact={isWidget}
+        onSelect={session.selectModel}
+        onRetryModels={session.retryModels}
       />
 
       <ChatLog
@@ -70,7 +90,7 @@ export default function ChatPanel({
             actionLabel={
               session.error.retryable
                 ? session.cooldownSeconds > 0
-                  ? `Retry in ${session.cooldownSeconds}s`
+                  ? `Retry in ${formatDuration(session.cooldownSeconds)}`
                   : "Retry"
                 : undefined
             }

@@ -1,9 +1,16 @@
-# agent.md
+# AGENTS.md
 
 ## What this project is
 Personal portfolio website of Ruslan Afanasiev (Full-stack developer), built with Next.js 16 (App Router)
 and Tailwind CSS. The project doubles as a learning playground: external API integration,
 forms (react-hook-form), a wishes list, and an AI chat.
+
+Part of the `docker-compose-portfolio` workspace: this folder sits next to
+`../backend-portfolio-nest.js/` and `../db/`. The workspace root has `AGENTS.md`
+(overview, API map, cross-app rules), `docker-compose.yml` (PostgreSQL) and a root
+`package.json`. From the root, `npm run dev` starts PostgreSQL + backend + this frontend
+together; from this folder, `npm run dev` starts only the frontend (the backend and DB
+must already be running).
 
 ## Stack
 - Next.js 16 (App Router), React 18
@@ -19,11 +26,14 @@ forms (react-hook-form), a wishes list, and an AI chat.
 - npm run dev    - dev server (http://localhost:3000)
 - npm run build  - production build
 - npm run start  - run the production build
-- npm run lint   - ESLint
+- npm run lint   - ESLint (broken on Next 16, see Pitfalls)
+- From workspace root: `npm run dev` (all stack) or `npm run dev:frontend` (frontend only)
 
 ## Docker
 - Dockerfile: node:22-alpine, WORKDIR /app, npm install, EXPOSE 3000, CMD ["npm", "run", "dev"]
 - This is a dev container (no multi-stage build)
+- PostgreSQL is a separate compose service in the workspace root (`../docker-compose.yml`,
+  container `portfolio-postgres`, host port 5433); the frontend never talks to it directly.
 
 ## Structure
 src/app/            - App Router routes
@@ -45,13 +55,25 @@ public/assets/img/  - project preview images
 public/             - favicons, logo.png, robots.txt
 
 ## External backend and environment
-- NestJS backend, global prefix /api. Local URL: http://localhost:3002/api (port 3002, Postgres 5432)
+- NestJS backend in `../backend-portfolio-nest.js`, global prefix /api. Local URL: http://localhost:3002/api
+  (port 3002, Postgres 5433 on the host via Docker Compose). Backend knowledge: `../backend-portfolio-nest.js/AGENTS.md`;
+  DB schema: `../db/AGENTS.md`.
   - GET /health -> { status: "ok" }
   - GET /wishes?page=1&limit=12&status=&q=&sort=&order= -> { items, total, page, limit }
-  - POST /wishes, PATCH /wishes/:id, DELETE /wishes/:id
+  - GET /wishes/:id, POST /wishes, PATCH /wishes/:id, DELETE /wishes/:id
+  - AI chat: GET /ai/models, GET /ai/ping, POST /ai/review, POST /ai/chat, GET /ai/chat/:conversationId,
+    POST /ai/chat/stream (SSE; events meta, model, delta, done, error)
+- Types mirroring backend payloads live in `src/types/api.ts` (Wish, Paginated) and
+  `src/types/ai.ts` (chat). When the backend changes a DTO/entity, update these types,
+  `src/lib/api.ts` / `src/lib/ai-chat.ts` and `src/app/actions/wishes.ts` together.
 - API base URL comes ONLY from NEXT_PUBLIC_API_BASE_URL (see .env.local / .env.example).
   Never hardcode API URLs. NEXT_PUBLIC_* is inlined at build time -> redeploy after changing it.
 - Client-side AI chat uses NEXT_PUBLIC_API_URL (backend base without /api); see .env.example.
+- AI chat (`src/lib/ai-chat.ts`, `src/components/Chat/*`): fetches `/ai/models` lazily,
+  persists the selected model key in localStorage (`portfolio:ai-chat:model`), sends it
+  with each message, and updates the active model label live from SSE `model` events
+  (fallback notice when switched). Quota errors (`AI_QUOTA_EXHAUSTED` etc.) show the
+  retry duration and disable retry/send until the cooldown expires.
 - Contact page and form were removed; contact links point to Telegram.
 - .env is an existing legacy file (off limits); .env.local overrides it locally.
 
@@ -90,5 +112,6 @@ public/             - favicons, logo.png, robots.txt
 
 ## What NOT to touch
 - node_modules - do not index or inspect
-- .next - build output, do not edit
+- .next, playwright-report, test-results - build/test output, do not edit
 - .env - off limits; do not read or print its contents
+- Do not run `docker compose down -v` or delete the `portfolio_pgdata` volume; DB data is user data.

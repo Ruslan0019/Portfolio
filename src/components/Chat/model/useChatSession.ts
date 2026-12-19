@@ -3,15 +3,17 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   CHAT_MAX_INPUT_CHARS,
+  CHAT_MODEL_STORAGE_KEY,
   CHAT_STORAGE_KEY,
   ChatApiError,
   chatErrorMessage,
   createClientMessageId,
+  fetchAiModels,
   fetchChatHistory,
   isAbortError,
   streamChat,
 } from "@/lib/ai-chat";
-import type { ChatUiMessage } from "@/types/ai";
+import type { AiModelInfo, ChatUiMessage } from "@/types/ai";
 import {
   applyDelta,
   applyDone,
@@ -51,13 +53,28 @@ export function useChatSession({
   const [cooldownUntil, setCooldownUntil] = useState<number | null>(null);
   const [now, setNow] = useState(0);
 
+  const [models, setModels] = useState<AiModelInfo[]>([]);
+  const [modelsLoaded, setModelsLoaded] = useState(false);
+  const [modelsError, setModelsError] = useState<string | null>(null);
+  const [selectedModel, setSelectedModel] = useState<string | null>(null);
+  const [activeModel, setActiveModel] = useState<AiModelInfo | null>(null);
+  const [fallbackNotice, setFallbackNotice] = useState<string | null>(null);
+
   const mountedRef = useRef(true);
   const hydratedRef = useRef(false);
   const abortRef = useRef<AbortController | null>(null);
   const historyAbortRef = useRef<AbortController | null>(null);
+  const modelsAbortRef = useRef<AbortController | null>(null);
   const conversationIdRef = useRef<string | null>(null);
   const assistantIdRef = useRef<string | null>(null);
   const receivedDeltaRef = useRef(false);
+
+  const modelsRef = useRef<AiModelInfo[]>([]);
+  const modelsLoadedRef = useRef(false);
+  const modelsErrorRef = useRef<string | null>(null);
+  const modelsLoadingRef = useRef(false);
+  const selectedModelRef = useRef<string | null>(null);
+  const activeModelRef = useRef<AiModelInfo | null>(null);
 
   const isBusy = status === "sending" || status === "streaming";
   const referenceNow = now > 0 ? now : Date.now();
@@ -80,6 +97,82 @@ export function useChatSession({
       // localStorage may be unavailable in private mode.
     }
   }, []);
+
+  const rememberModel = useCallback((model: AiModelInfo | null) => {
+    activeModelRef.current = model;
+    setActiveModel(model);
+
+    const key = model?.key ?? null;
+    selectedModelRef.current = key;
+    setSelectedModel(key);
+
+    try {
+      if (key) {
+        window.localStorage.setItem(CHAT_MODEL_STORAGE_KEY, key);
+      } else {
+        window.localStorage.removeItem(CHAT_MODEL_STORAGE_KEY);
+      }
+    } catch {
+      // localStorage may be unavailable in private mode.
+    }
+  }, []);
+
+  const loadModels = useCallback(async () => {
+    if (modelsLoadingRef.current) return;
+
+    modelsLoadingRef.current = true;
+    const controller = new AbortController();
+    modelsAbortRef.current = controller;
+
+    try {
+      const data = await fetchAiModels(controller.signal);
+
+      if (!mountedRef.current || controller.signal.aborted) return;
+
+      modelsRef.current = data.models;
+      modelsLoadedRef.current = true;
+      modelsErrorRef.current = null;
+      setModels(data.models);
+      setModelsLoaded(true);
+      setModelsError(null);
+
+      let stored: string | null = selectedModelRef.current;
+      if (!stored) {
+        try {
+          stored = window.localStorage.getItem(CHAT_MODEL_STORAGE_KEY);
+        } catch {
+          stored = null;
+        }
+      }
+
+      const candidate =
+        data.models.find((model) => model.key === stored) ??
+        data.models.find((model) => model.key === data.defaultModel) ??
+        data.models[0] ??
+        null;
+
+      rememberModel(candidate);
+    } catch (error) {
+      if (
+        !mountedRef.current ||
+        controller.signal.aborted ||
+        isAbortError(error)
+      ) {
+        return;
+      }
+
+      const message = chatErrorMessage(error);
+      modelsLoadedRef.current = true;
+      modelsErrorRef.current = message;
+      setModelsLoaded(true);
+      setModelsError(message);
+    } finally {
+      if (modelsAbortRef.current === controller) {
+        modelsAbortRef.current = null;
+      }
+      modelsLoadingRef.current = false;
+    }
+  }, [rememberModel]);
 
   const loadHistory = useCallback(
     async (storedId: string) => {
@@ -127,6 +220,13 @@ export function useChatSession({
   );
 
   const ensureHydrated = useCallback(() => {
+    if (
+      (!modelsLoadedRef.current || modelsErrorRef.current) &&
+      !modelsLoadingRef.current
+    ) {
+      void loadModels();
+    }
+
     if (hydratedRef.current) return;
 
     hydratedRef.current = true;
@@ -146,7 +246,7 @@ export function useChatSession({
     } else {
       setHydrating(false);
     }
-  }, [loadHistory]);
+  }, [loadHistory, loadModels]);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -159,6 +259,7 @@ export function useChatSession({
       mountedRef.current = false;
       abortRef.current?.abort();
       historyAbortRef.current?.abort();
+      modelsAbortRef.current?.abort();
     };
   }, [autoHydrate, ensureHydrated]);
 
@@ -212,6 +313,7 @@ export function useChatSession({
     setHistoryError(null);
     setFailedSend(null);
     setCooldownUntil(null);
+    setFallbackNotice(null);
     setStatus("sending");
     setMessages((previous) =>
       startExchange(previous, {
@@ -234,6 +336,7 @@ export function useChatSession({
           conversationId: conversationIdRef.current ?? undefined,
           message: text,
           clientMessageId,
+          model: selectedModelRef.current ?? undefined,
         },
         {
           onMeta: ({ conversationId: id, userMessage }) => {
@@ -244,6 +347,22 @@ export function useChatSession({
             setMessages((previous) =>
               applyMeta(previous, localUserId, userMessage),
             );
+          },
+          onModel: ({ model, fallback }) => {
+            if (!isActive()) return;
+
+            const previous = activeModelRef.current;
+            rememberModel(model);
+
+            if (fallback) {
+              setFallbackNotice(
+                previous && previous.key !== model.key
+                  ? `${previous.label} unavailable — switched to ${model.label}.`
+                  : `Switched to ${model.label}.`,
+              );
+            } else {
+              setFallbackNotice(null);
+            }
           },
           onDelta: (chunk) => {
             if (!isActive()) return;
@@ -386,6 +505,7 @@ export function useChatSession({
     setHistoryError(null);
     setFailedSend(null);
     setCooldownUntil(null);
+    setFallbackNotice(null);
     setHydrating(false);
     rememberConversation(null);
 
@@ -423,6 +543,24 @@ export function useChatSession({
     setStatus((previous) => (previous === "error" ? "idle" : previous));
   }
 
+  function selectModel(modelKey: string): void {
+    if (status === "sending" || status === "streaming") return;
+
+    const model = modelsRef.current.find((item) => item.key === modelKey);
+    if (!model) return;
+
+    rememberModel(model);
+    setFallbackNotice(null);
+  }
+
+  function retryModels(): void {
+    if (modelsLoadingRef.current) return;
+
+    modelsErrorRef.current = null;
+    setModelsError(null);
+    void loadModels();
+  }
+
   return {
     messages,
     status,
@@ -432,6 +570,12 @@ export function useChatSession({
     historyError,
     isBusy,
     cooldownSeconds,
+    models,
+    modelsLoaded,
+    modelsError,
+    selectedModel,
+    activeModel,
+    fallbackNotice,
     ensureHydrated,
     send,
     retry,
@@ -440,5 +584,7 @@ export function useChatSession({
     retryHistory,
     dismissHistoryError,
     dismissError,
+    selectModel,
+    retryModels,
   };
 }

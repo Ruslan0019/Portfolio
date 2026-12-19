@@ -23,10 +23,34 @@ export interface ChatHistory {
   messages: ChatMessage[];
 }
 
+export type AiProvider = "google" | "openrouter";
+
+export interface AiModelInfo {
+  /** Opaque id: `${provider}:${modelId}`. */
+  key: string;
+  provider: AiProvider;
+  modelId: string;
+  label: string;
+  description?: string;
+}
+
+export interface AiModelsResponse {
+  defaultModel: string | null;
+  models: AiModelInfo[];
+}
+
+export interface ModelAttempt {
+  model: AiModelInfo;
+  /** True when the backend switched away from the requested/default model. */
+  fallback: boolean;
+}
+
 export interface SendChatResult {
   conversationId: string;
   userMessage: ChatMessage;
   assistantMessage: ChatMessage | null;
+  /** Model that produced the answer; null for an idempotent replay. */
+  model: AiModelInfo | null;
 }
 
 export type ChatStreamEvent =
@@ -35,6 +59,14 @@ export type ChatStreamEvent =
       conversationId: string;
       userMessage: ChatMessage;
     }
+  | {
+      type: "model";
+      modelKey: string;
+      provider: AiProvider;
+      modelId: string;
+      modelLabel: string;
+      fallback: boolean;
+    }
   | { type: "delta"; text: string }
   | { type: "done"; assistantMessage: ChatMessage | null }
   | {
@@ -42,4 +74,5 @@ export type ChatStreamEvent =
       statusCode?: number;
       code?: string;
       message?: string;
+      retryAfterSeconds?: number;
     };

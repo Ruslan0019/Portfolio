@@ -1,4 +1,4 @@
-import type { ChatUiMessage } from "@/types/ai";
+import type { AiModelInfo, ChatUiMessage } from "@/types/ai";
 
 export type ChatStatus = "idle" | "sending" | "streaming" | "error";
 
@@ -34,6 +34,17 @@ export interface ChatSession {
   isBusy: boolean;
   cooldownSeconds: number;
 
+  // Model selection
+  models: AiModelInfo[];
+  modelsLoaded: boolean;
+  modelsError: string | null;
+  /** Preferred/current model key (`provider:modelId`). */
+  selectedModel: string | null;
+  /** Model that is currently answering (updates live on fallback). */
+  activeModel: AiModelInfo | null;
+  /** Short notice shown after the backend switches models mid-request. */
+  fallbackNotice: string | null;
+
   // Actions
   /** Loads history once (idempotent) — the page calls it on mount, the widget on open. */
   ensureHydrated: () => void;
@@ -44,4 +55,6 @@ export interface ChatSession {
   retryHistory: () => void;
   dismissHistoryError: () => void;
   dismissError: () => void;
+  selectModel: (modelKey: string) => void;
+  retryModels: () => void;
 }
