@@ -5,16 +5,32 @@ export interface ChatStatusView {
   dotClass: string;
 }
 
+/** Human-readable live label for a running chat tool. */
+export function getToolStatusLabel(toolName: string): string {
+  switch (toolName) {
+    case "webSearch":
+      return "Searching the web…";
+    case "webExtract":
+      return "Reading pages…";
+    case "getWeather":
+      return "Checking the weather…";
+    default:
+      return "Using a tool…";
+  }
+}
+
 /** Status label and dot color — one source of truth for page and widget. */
 export function getChatStatusView({
   hydrating,
   status,
+  activeTool = null,
   errorRetryable,
   modelLabel,
   modelsUnavailable = false,
 }: {
   hydrating: boolean;
   status: ChatStatus;
+  activeTool?: string | null;
   errorRetryable: boolean;
   modelLabel?: string | null;
   modelsUnavailable?: boolean;
@@ -23,6 +39,13 @@ export function getChatStatusView({
     return {
       label: "Loading history…",
       dotClass: "bg-muted/60 animate-pulse",
+    };
+  }
+
+  if (activeTool && (status === "streaming" || status === "sending")) {
+    return {
+      label: getToolStatusLabel(activeTool),
+      dotClass: "bg-accent animate-pulse",
     };
   }
 

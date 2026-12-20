@@ -1,13 +1,30 @@
 /** Roles of messages returned by the backend (`/api/ai/chat`). */
 export type ChatRole = "user" | "assistant";
 
+/** A web source attached to an assistant answer. */
+export interface ChatSource {
+  title: string;
+  url: string;
+}
+
 export interface ChatMessage {
   id: string;
   role: ChatRole;
   content: string;
   /** `false` when the answer was cut off and stored partially on the backend. */
   complete: boolean;
+  /** Web sources used for an assistant answer; empty/omitted for plain answers. */
+  sources?: ChatSource[];
   createdAt: string;
+}
+
+export type ChatToolStatus = "start" | "end";
+
+export interface ChatToolEvent {
+  name: string;
+  status: ChatToolStatus;
+  /** Only present on `end`; false when the tool execution failed. */
+  ok?: boolean;
 }
 
 /** Message with client-side flags for streaming and optimistic sending. */
@@ -153,6 +170,7 @@ export type ChatStreamEvent =
       fallback: boolean;
     }
   | { type: "delta"; text: string }
+  | ({ type: "tool" } & ChatToolEvent)
   | { type: "done"; assistantMessage: ChatMessage | null }
   | {
       type: "error";

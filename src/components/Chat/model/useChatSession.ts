@@ -45,6 +45,7 @@ export function useChatSession({
 }: UseChatSessionOptions = {}): ChatSession {
   const [messages, setMessages] = useState<ChatUiMessage[]>([]);
   const [status, setStatus] = useState<ChatStatus>("idle");
+  const [activeTool, setActiveTool] = useState<string | null>(null);
   const [conversationId, setConversationId] = useState<string | null>(null);
   const [hydrating, setHydrating] = useState(true);
   const [chatError, setChatError] = useState<ChatErrorState | null>(null);
@@ -314,6 +315,7 @@ export function useChatSession({
     setFailedSend(null);
     setCooldownUntil(null);
     setFallbackNotice(null);
+    setActiveTool(null);
     setStatus("sending");
     setMessages((previous) =>
       startExchange(previous, {
@@ -373,10 +375,22 @@ export function useChatSession({
               applyDelta(previous, assistantId, chunk),
             );
           },
+          onTool: ({ name, status: toolStatus }) => {
+            if (!isActive()) return;
+
+            if (toolStatus === "start") {
+              setActiveTool(name);
+              setStatus("streaming");
+              return;
+            }
+
+            setActiveTool((current) => (current === name ? null : current));
+          },
           onDone: (assistantMessage) => {
             if (!isActive()) return;
 
             assistantIdRef.current = null;
+            setActiveTool(null);
             setStatus("idle");
             setMessages((previous) =>
               applyDone(previous, assistantId, assistantMessage),
@@ -392,6 +406,7 @@ export function useChatSession({
 
       if (isAbortError(error) || controller.signal.aborted) {
         assistantIdRef.current = null;
+        setActiveTool(null);
         setStatus("idle");
         setMessages((previous) =>
           applyInterrupted(previous, assistantId, localUserId),
@@ -412,6 +427,7 @@ export function useChatSession({
       }
 
       assistantIdRef.current = null;
+      setActiveTool(null);
       setStatus("error");
 
       const hasPartial = receivedDeltaRef.current;
@@ -474,6 +490,7 @@ export function useChatSession({
     abortRef.current?.abort();
     abortRef.current = null;
     assistantIdRef.current = null;
+    setActiveTool(null);
     setStatus("idle");
 
     if (!assistantId || !localUserId) return;
@@ -500,6 +517,7 @@ export function useChatSession({
     conversationIdRef.current = null;
 
     setMessages([]);
+    setActiveTool(null);
     setStatus("idle");
     setChatError(null);
     setHistoryError(null);
@@ -540,6 +558,7 @@ export function useChatSession({
     setChatError(null);
     setFailedSend(null);
     setCooldownUntil(null);
+    setActiveTool(null);
     setStatus((previous) => (previous === "error" ? "idle" : previous));
   }
 
@@ -564,6 +583,7 @@ export function useChatSession({
   return {
     messages,
     status,
+    activeTool,
     hydrating,
     conversationId,
     error: chatError,

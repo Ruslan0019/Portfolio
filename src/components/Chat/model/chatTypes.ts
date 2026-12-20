@@ -27,6 +27,8 @@ export interface ChatSession {
   // State
   messages: ChatUiMessage[];
   status: ChatStatus;
+  /** Tool currently executing (webSearch, webExtract, getWeather). */
+  activeTool: string | null;
   hydrating: boolean;
   conversationId: string | null;
   error: ChatErrorState | null;

@@ -4,6 +4,7 @@ import type {
   ChatHistory,
   ChatMessage,
   ChatStreamEvent,
+  ChatToolEvent,
   ModelAttempt,
   SendChatResult,
 } from "@/types/ai";
@@ -56,6 +57,8 @@ export interface ChatStreamHandlers {
   /** Called before each model attempt, including live failover switches. */
   onModel: (attempt: ModelAttempt) => void;
   onDelta: (text: string) => void;
+  /** Live tool lifecycle (searching the web, reading pages, ...). */
+  onTool?: (event: ChatToolEvent) => void;
   onDone: (assistantMessage: ChatMessage | null) => void;
 }
 
@@ -448,6 +451,18 @@ function applyEvent(
     case "delta":
       if (typeof event.text === "string" && event.text.length > 0) {
         handlers.onDelta(event.text);
+      }
+      return false;
+    case "tool":
+      if (
+        typeof event.name === "string" &&
+        (event.status === "start" || event.status === "end")
+      ) {
+        handlers.onTool?.({
+          name: event.name,
+          status: event.status,
+          ok: typeof event.ok === "boolean" ? event.ok : undefined,
+        });
       }
       return false;
     case "done":

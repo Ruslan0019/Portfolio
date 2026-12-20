@@ -64,7 +64,7 @@ public/             - favicons, logo.png, robots.txt
   - GET /wishes?page=1&limit=12&status=&q=&sort=&order= -> { items, total, page, limit }
   - GET /wishes/:id, POST /wishes, PATCH /wishes/:id, DELETE /wishes/:id
   - AI chat: GET /ai/models, GET /ai/ping, POST /ai/review, POST /ai/chat, GET /ai/chat/:conversationId,
-    POST /ai/chat/stream (SSE; events meta, model, delta, done, error)
+    POST /ai/chat/stream (SSE; events meta, model, tool, delta, done, error)
   - AI analytics (public): GET /ai/analytics/summary?from&to&compare (compare=true|1 adds
     `previous` for the preceding equal-length period; summary includes TTFT avg/p95 and
     input/output/total tokens with `tokenReports`),
@@ -82,7 +82,12 @@ public/             - favicons, logo.png, robots.txt
   persists the selected model key in localStorage (`portfolio:ai-chat:model`), sends it
   with each message, and updates the active model label live from SSE `model` events
   (fallback notice when switched). Quota errors (`AI_QUOTA_EXHAUSTED` etc.) show the
-  retry duration and disable retry/send until the cooldown expires.
+  retry duration and disable retry/send until the cooldown expires. SSE `tool` events
+  drive a live `activeTool` status in the header and the streaming assistant bubble
+  ("Searching the web…", "Reading pages…", "Checking the weather…") and are reset on
+  done/error/abort/stop/new chat. Assistant messages carry `sources` (`ChatSource[]`,
+  persisted by the backend): answer URLs are rendered as safe external links and
+  `sources` are shown as clickable chips under the bubble (with http/https filtering).
 - AI analytics page (`/ai-analytics`, server component `force-dynamic`): fetches summary
   (with `compare=1` for periods other than `all`) and logs in parallel via `apiGet`; URL
   search params `period` (24h/7d/30d/all, mapped to `from`), `kind`, `status`, `model`,

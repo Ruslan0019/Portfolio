@@ -12,6 +12,7 @@ interface ChatLogProps {
   messages: ChatUiMessage[];
   hydrating: boolean;
   isBusy: boolean;
+  activeTool: string | null;
   compact: boolean;
   suggestionsDisabled: boolean;
   onSelectSuggestion: (prompt: string) => void;
@@ -21,6 +22,7 @@ export default function ChatLog({
   messages,
   hydrating,
   isBusy,
+  activeTool,
   compact,
   suggestionsDisabled,
   onSelectSuggestion,
@@ -68,7 +70,11 @@ export default function ChatLog({
             />
           ) : (
             messages.map((message) => (
-              <ChatMessageBubble key={message.id} message={message} />
+              <ChatMessageBubble
+                key={message.id}
+                message={message}
+                activeTool={message.streaming ? activeTool : null}
+              />
             ))
           )}
         </div>

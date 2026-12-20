@@ -34,6 +34,7 @@ export default function ChatPanel({
   const statusView = getChatStatusView({
     hydrating: session.hydrating,
     status: session.status,
+    activeTool: session.activeTool,
     errorRetryable: session.error?.retryable ?? false,
     modelLabel: session.activeModel?.label ?? null,
     modelsUnavailable,
@@ -74,6 +75,7 @@ export default function ChatPanel({
         messages={session.messages}
         hydrating={session.hydrating}
         isBusy={session.isBusy}
+        activeTool={session.activeTool}
         compact={isWidget}
         suggestionsDisabled={session.isBusy || session.cooldownSeconds > 0}
         onSelectSuggestion={session.send}
