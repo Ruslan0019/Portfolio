@@ -41,13 +41,15 @@ src/app/            - App Router routes
   page.tsx          - redesigned home page (Hero, Focus, SelectedWork, Approach, Stack, Experience, Foundations, ConnectCta)
   wishes/           - wishes page (full CRUD, filters, sorting, pagination)
   chat/             - AI chat page
+  ai-analytics/     - public AI analytics page (summary metrics + request logs)
   actions/          - Server Actions (wishes.ts)
   not-found.js      - 404
-src/components/     - Header, Footer, Home/*, Chat, Wishes, Pagination, UI/BackendUnavailable,
-                      WeatherWidget (client: Open-Meteo for Kyiv, WeatherCard, lib/weather.ts)
+src/components/     - Header, Footer, Home/*, Chat, Wishes, AiAnalytics/*, Pagination,
+                      UI/BackendUnavailable, WeatherWidget (client: Open-Meteo for Kyiv,
+                      WeatherCard, lib/weather.ts)
 src/lib/            - api.ts (backend fetch client), weather.ts (Open-Meteo + Kyiv fallback),
-                      wishes.ts, ai-chat.ts, error-message.ts
-src/types/          - api.ts (Paginated, Wish), ai.ts
+                      wishes.ts, ai-chat.ts, ai-analytics.ts, error-message.ts
+src/types/          - api.ts (Paginated, Wish), ai.ts (chat + analytics)
 src/styles/         - globals.css (Tailwind + reset + autofill styles)
 src/fonts/          - custom .otf fonts: Avenir-Regular, MAZIUS-Italic, NeutralFace-Bold
 public/assets/svg/  - technology icons
@@ -63,9 +65,16 @@ public/             - favicons, logo.png, robots.txt
   - GET /wishes/:id, POST /wishes, PATCH /wishes/:id, DELETE /wishes/:id
   - AI chat: GET /ai/models, GET /ai/ping, POST /ai/review, POST /ai/chat, GET /ai/chat/:conversationId,
     POST /ai/chat/stream (SSE; events meta, model, delta, done, error)
+  - AI analytics (public): GET /ai/analytics/summary?from&to&compare (compare=true|1 adds
+    `previous` for the preceding equal-length period; summary includes TTFT avg/p95 and
+    input/output/total tokens with `tokenReports`),
+    GET /ai/analytics/logs?page&limit&kind&status&model&from&to -> { items, total, page, limit }
+    (rows omit `conversationId`/`clientMessageId`; include `firstTokenMs`, `latencyMs`,
+    `promptTokens`/`completionTokens`/`totalTokens` which may be null = unreported)
 - Types mirroring backend payloads live in `src/types/api.ts` (Wish, Paginated) and
-  `src/types/ai.ts` (chat). When the backend changes a DTO/entity, update these types,
-  `src/lib/api.ts` / `src/lib/ai-chat.ts` and `src/app/actions/wishes.ts` together.
+  `src/types/ai.ts` (chat, `AiRequestLog`, `AiAnalyticsSummary`, `AiLogsPage`). When the
+  backend changes a DTO/entity, update these types, `src/lib/api.ts` / `src/lib/ai-chat.ts`
+  and `src/app/actions/wishes.ts` together.
 - API base URL comes ONLY from NEXT_PUBLIC_API_BASE_URL (see .env.local / .env.example).
   Never hardcode API URLs. NEXT_PUBLIC_* is inlined at build time -> redeploy after changing it.
 - Client-side AI chat uses NEXT_PUBLIC_API_URL (backend base without /api); see .env.example.
@@ -74,6 +83,19 @@ public/             - favicons, logo.png, robots.txt
   with each message, and updates the active model label live from SSE `model` events
   (fallback notice when switched). Quota errors (`AI_QUOTA_EXHAUSTED` etc.) show the
   retry duration and disable retry/send until the cooldown expires.
+- AI analytics page (`/ai-analytics`, server component `force-dynamic`): fetches summary
+  (with `compare=1` for periods other than `all`) and logs in parallel via `apiGet`; URL
+  search params `period` (24h/7d/30d/all, mapped to `from`), `kind`, `status`, `model`,
+  `page` (integer parsed; out-of-range page falls back to the last page). `AiAnalyticsFilters`
+  is a client component (debounced model input, period tabs, selects) that updates params
+  with `router.replace`; `AiSummary` renders metric cards with previous-period deltas (latency,
+  TTFT avg/p95, Input/Output/Total tokens — `—` when unreported) + by-model/by-status bars;
+  `AiLogsTable` renders the log table (TTFT, full latency, Input/Output/Total tokens, `—`
+  for null); `AiAutoRefresh` (client) calls `router.refresh()` every 15 s, pauses when the
+  tab is hidden, and has a manual toggle; the Suspense key excludes the recomputed `from`
+  so refreshes do not flash the skeleton. Summary follows the period, while
+  kind/status/model refine the logs table. Page is linked from Header and Footer nav
+  ("Analytics" / "AI Analytics").
 - Contact page and form were removed; contact links point to Telegram.
 - .env is an existing legacy file (off limits); .env.local overrides it locally.
 

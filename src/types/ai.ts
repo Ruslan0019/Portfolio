@@ -51,6 +51,91 @@ export interface SendChatResult {
   assistantMessage: ChatMessage | null;
   /** Model that produced the answer; null for an idempotent replay. */
   model: AiModelInfo | null;
+  /** Analytics metadata for the answer; null for an idempotent replay. */
+  analytics?: ChatAnalytics | null;
+}
+
+/** Telemetry captured for a single chat answer. */
+export interface ChatAnalytics {
+  attemptCount: number;
+  fallback: boolean;
+  toolCalls: number;
+  toolNames: string[];
+  finishReason: string | null;
+  promptTokens: number | null;
+  completionTokens: number | null;
+  totalTokens: number | null;
+  /** Milliseconds from request start to the first visible streamed token. */
+  firstTokenMs: number | null;
+  latencyMs: number;
+  inputChars: number;
+  outputChars: number;
+  startedAt: string;
+  finishedAt: string;
+}
+
+export type AiRequestKind = "chat" | "review" | "ping";
+export type AiRequestStatus = "ok" | "error" | "aborted";
+
+/** A persisted row from the public `ai_request_logs` API. */
+export interface AiRequestLog {
+  id: string;
+  kind: AiRequestKind;
+  requestedModelKey: string | null;
+  modelKey: string | null;
+  provider: string | null;
+  modelId: string | null;
+  modelLabel: string | null;
+  fallbackUsed: boolean;
+  attemptCount: number;
+  status: AiRequestStatus;
+  errorCode: string | null;
+  statusCode: number | null;
+  firstTokenMs: number | null;
+  latencyMs: number;
+  startedAt: string;
+  finishedAt: string;
+  inputChars: number;
+  outputChars: number;
+  historyMessages: number | null;
+  promptTokens: number | null;
+  completionTokens: number | null;
+  totalTokens: number | null;
+  finishReason: string | null;
+  toolCalls: number;
+  toolNames: string[] | null;
+  streamed: boolean;
+  createdAt: string;
+}
+
+export interface AiSummaryMetrics {
+  total: number;
+  success: number;
+  error: number;
+  aborted: number;
+  avgLatencyMs: number;
+  p95LatencyMs: number;
+  avgFirstTokenMs: number | null;
+  p95FirstTokenMs: number | null;
+  totalTokens: number;
+  inputTokensTotal: number;
+  outputTokensTotal: number;
+  tokenReports: number;
+  toolCallsTotal: number;
+  byModel: Array<{ model: string; count: number; tokens: number }>;
+  byStatus: Array<{ status: string; count: number }>;
+}
+
+export interface AiAnalyticsSummary extends AiSummaryMetrics {
+  /** Same metrics for the preceding period of equal length, when requested. */
+  previous: AiSummaryMetrics | null;
+}
+
+export interface AiLogsPage {
+  items: AiRequestLog[];
+  total: number;
+  page: number;
+  limit: number;
 }
 
 export type ChatStreamEvent =

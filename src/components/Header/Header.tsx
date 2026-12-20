@@ -10,6 +10,7 @@ const NAV_ITEMS = [
   { href: "/#stack", label: "Stack" },
   { href: "/wishes", label: "Wishes" },
   { href: "/chat", label: "AI Chat" },
+  { href: "/ai-analytics", label: "Analytics" },
 ] as const;
 
 function BurgerIcon({ open }: { open: boolean }) {
@@ -85,7 +86,9 @@ export default function Header() {
                 key={item.href}
                 href={item.href}
                 title={item.label}
-                className="whitespace-nowrap text-muted transition-colors hover:text-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent"
+                className={`${
+                  item.href === "/ai-analytics" ? "hidden md:inline " : ""
+                }whitespace-nowrap text-muted transition-colors hover:text-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent`}
               >
                 {item.label}
               </Link>

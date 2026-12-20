@@ -10,6 +10,7 @@ const FOOTER_LINKS = [
   { href: "/#stack", label: "Stack" },
   { href: "/wishes", label: "Wishes" },
   { href: "/chat", label: "AI Chat" },
+  { href: "/ai-analytics", label: "AI Analytics" },
 ] as const;
 
 const SOCIALS = [
