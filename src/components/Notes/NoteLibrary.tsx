@@ -134,41 +134,32 @@ export default function NoteLibrary({ index, notes }: NoteLibraryProps) {
           )}
         </div>
       ) : (
-        <div className="grid gap-4">
-          {groups.map(([chapterTitle, entries]) => (
-            <div key={chapterTitle} className="mb-10">
-              <h3 className="mb-4 font-mono text-[11px] uppercase tracking-[0.18em] text-accent/80">
-                {chapterTitle}
-              </h3>
-              <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
-                {entries.map((entry) => {
-                  const meta = notesBySlug.get(entry.slug);
-                  const props: NoteCardProps = meta
-                    ? {
-                        slug: meta.slug,
-                        title: meta.title,
-                        kicker: meta.kicker,
-                        lead: meta.lead,
-                        book: meta.book,
-                        chapter: meta.chapter,
-                        chapterTitle: meta.chapterTitle,
-                        tags: meta.tags,
-                        readingTime: meta.readingTime,
-                      }
-                    : {
-                        slug: entry.slug,
-                        title: entry.title,
-                        kicker: entry.kicker,
-                        book: entry.book,
-                        chapter: entry.chapter,
-                        chapterTitle: entry.chapterTitle,
-                        tags: entry.tags,
-                      };
-                  return <NoteCard key={entry.slug} {...props} />;
-                })}
-              </div>
-            </div>
-          ))}
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3 items-stretch">
+          {filtered.map((entry) => {
+            const meta = notesBySlug.get(entry.slug);
+            const props: NoteCardProps = meta
+              ? {
+                  slug: meta.slug,
+                  title: meta.title,
+                  kicker: meta.kicker,
+                  lead: meta.lead,
+                  book: meta.book,
+                  chapter: meta.chapter,
+                  chapterTitle: meta.chapterTitle,
+                  tags: meta.tags,
+                  readingTime: meta.readingTime,
+                }
+              : {
+                  slug: entry.slug,
+                  title: entry.title,
+                  kicker: entry.kicker,
+                  book: entry.book,
+                  chapter: entry.chapter,
+                  chapterTitle: entry.chapterTitle,
+                  tags: entry.tags,
+                };
+            return <NoteCard key={entry.slug} {...props} />;
+          })}
         </div>
       )}
     </section>
