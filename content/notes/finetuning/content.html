@@ -1,0 +1,665 @@
+<section id="rules" class="panel">
+  <div class="sec-head">
+    <span class="kicker">TL;DR</span>
+    <h2>10 правил, которые нужно помнить</h2>
+    <p class="sec-sub">Если время есть только на одно — читай этот блок и схему ниже.</p>
+  </div>
+  <ol class="rules">
+    <li><b>Fine-tuning меняет веса; промпт меняет только вход.</b> Начинай с промпта и few-shot; FT — для стабильного поведения и формата, а не для новых фактов.</li>
+    <li><b>«Finetuning — для формы, RAG — для фактов».</b> Если модель не знает данных — RAG. Если не умеет в нужном стиле/формате — FT. Оба симптома — сначала RAG, потом FT.</li>
+    <li><b>Сначала eval и baseline.</b> Без замеров (holdout, golden set, регрессия) нельзя доказать, что FT помог. 50–100 примеров — минимальный сигнал.</li>
+    <li><b>Память — узкое место обучения.</b> 7B с 16-битным Adam ≈ 56 ГБ; PEFT/LoRA сокращают обучаемые параметры в сотни раз.</li>
+    <li><b>Начинай с PEFT (LoRA/QLoRA), не с полного FT.</b> Полное FT — когда PEFT не даёт качества и есть данные + бюджет.</li>
+    <li><b>LoRA: W′ = W + (α/r)·B·A.</b> r = 4–64, α:r ≈ 1:8…8:1, W заморожен, после merge — 0 лишней latency.</li>
+    <li><b>QLoRA — 4-бит NF4 + double quant + paged optimizer.</b> Обучает 65B на одной 48-ГБ GPU.</li>
+    <li><b>Одна задача — merge, много задач — adapters.</b> Merge даёт одну модель и 0 overhead; multi-LoRA даёт гибкость за вычислительный оверхед.</li>
+    <li><b>Сливай осторожно.</b> Task arithmetic, TIES/DARE, SLERP — всегда проверяй регрессию на старых навыках после merge.</li>
+    <li><b>FT — продукт, а не эксперимент.</b> Требует данных, инфраструктуры, мониторинга и переобучения при обновлении базовой модели.</li>
+  </ol>
+</section>
+<section id="arch">
+  <div class="sec-head">
+    <span class="kicker">Архитектура</span>
+    <h2>Схема: три плоскости fine-tuning + сквозные контуры</h2>
+    <p class="sec-sub">Номера узлов совпадают с карточками ниже: Decide (1–5) — диагноз и выбор пути, Train (6–11) — данные, память и метод, Serve (12–15) — выпуск, 16–18 — сквозные контуры.</p>
+  </div>
+  <figure class="diagram">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1560 1190" width="1560" height="1190" role="img" aria-labelledby="svgTitle svgDesc">
+    <title id="svgTitle">Finetuning: архитектура и варианты на каждом узле</title>
+    <desc id="svgDesc">Три плоскости fine-tuning: Decide (диагноз и выбор пути, узлы 1–5), Train (данные, память, PEFT/LoRA/QLoRA, узлы 6–11), Serve (merge, eval, rollout, дистилляция, узлы 12–15). Внизу сквозные контуры: Evaluation &amp; data, Bias &amp; safety, Cost &amp; ops.</desc>
+    <defs>
+      <marker id="aT" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#0f766e"></path></marker>
+      <marker id="aO" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#c2410c"></path></marker>
+      <marker id="aV" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#6d28d9"></path></marker>
+      <filter id="sh" x="-6%" y="-6%" width="112%" height="116%"><feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#0f172a" flood-opacity="0.08"></feDropShadow></filter>
+      <style>
+        text{font-family:'Segoe UI',Inter,Arial,sans-serif}
+        .t{font-size:28px;font-weight:800;fill:#0f172a}.s{font-size:13.5px;fill:#64748b}.chip{font-size:12px;font-weight:700;fill:#fff}
+        .ll{font-size:12.5px;font-weight:800;letter-spacing:1.2px}.ls{font-size:12px}.ct{font-size:13.5px;font-weight:750}.n{font-size:12px;font-weight:800}
+        .o{font-size:11px}.f{font-size:9.6px;font-weight:600}.co{font-size:11.3px}.sl{font-size:11px;font-weight:800;letter-spacing:1.2px;fill:#64748b}
+      </style>
+    </defs>
+    <rect width="1560" height="1190" fill="#fff"></rect>
+    <text x="44" y="38" class="t">Finetuning: архитектура и варианты на каждом узле</text>
+    <text x="44" y="63" class="s">От диагноза ошибки до выпуска в прод. Номера узлов совпадают с карточками в шпаргалке и на листе «Описание узлов».</text>
+    <rect x="1278" y="22" width="238" height="30" rx="15" fill="#0f172a"></rect><text x="1397" y="43" text-anchor="middle" class="chip">Chapter 7 · Finetuning</text>
+
+    
+    <rect x="30" y="76" width="1500" height="238" rx="20" fill="#f0fdfa" stroke="#99f6e4" stroke-width="1.4"></rect>
+    <text x="54" y="102" class="ll" fill="#0f766e">DECIDE · ВЫБОР ПУТИ</text><text x="380" y="102" class="ls" fill="#4f8f86">сначала диагноз и eval; FT — последняя ступень, а не первый шаг</text>
+
+    <g filter="url(#sh)"><rect x="44" y="114" width="262" height="184" rx="12" fill="#fff" stroke="#b9e7df"></rect><rect x="44" y="114" width="4.5" height="184" rx="2" fill="#0f766e"></rect><rect x="58" y="126" width="24" height="24" rx="7" fill="#ccfbf1"></rect><text x="70" y="143" text-anchor="middle" class="n" fill="#0f766e">1</text><text x="90" y="143" class="ct" fill="#134e4a">Диагноз ошибки</text><text x="58" y="168" class="o" fill="#1f3d3a">• Факты / свежесть → RAG<tspan x="58" dy="16">• Формат / стиль / тон → FT</tspan><tspan x="58" dy="16">• Оба? → сначала RAG, потом FT</tspan><tspan x="58" dy="16">• Нет eval? → сначала замер</tspan></text><line x1="58" y1="262" x2="292" y2="262" stroke="#b9e7df" stroke-dasharray="3 4"></line><text x="58" y="282" class="f" fill="#0f766e">Чего не хватает: знаний или поведения?</text></g>
+
+    <g filter="url(#sh)"><rect x="342" y="114" width="262" height="184" rx="12" fill="#fff" stroke="#b9e7df"></rect><rect x="342" y="114" width="4.5" height="184" rx="2" fill="#0f766e"></rect><rect x="356" y="126" width="24" height="24" rx="7" fill="#ccfbf1"></rect><text x="368" y="143" text-anchor="middle" class="n" fill="#0f766e">2</text><text x="388" y="143" class="ct" fill="#134e4a">Лестница адаптации</text><text x="356" y="168" class="o" fill="#1f3d3a">• Prompt → few-shot (до ~50)<tspan x="356" dy="16">• → RAG / advanced RAG</tspan><tspan x="356" dy="16">• → fine-tuning / декомпозиция</tspan><tspan x="356" dy="16">• → дистилляция в меньшую модель</tspan></text><line x1="356" y1="262" x2="590" y2="262" stroke="#b9e7df" stroke-dasharray="3 4"></line><text x="356" y="282" class="f" fill="#0f766e">FT — последняя ступень, не первый шаг</text></g>
+
+    <g filter="url(#sh)"><rect x="640" y="114" width="262" height="184" rx="12" fill="#fff" stroke="#b9e7df"></rect><rect x="640" y="114" width="4.5" height="184" rx="2" fill="#0f766e"></rect><rect x="654" y="126" width="24" height="24" rx="7" fill="#ccfbf1"></rect><text x="666" y="143" text-anchor="middle" class="n" fill="#0f766e">3</text><text x="686" y="143" class="ct" fill="#134e4a">Когда FT оправдан</text><text x="654" y="168" class="o" fill="#1f3d3a">• Поведение: формат, тон, инструкции<tspan x="654" dy="16">• Доменный синтаксис: SQL / DSL / схемы</tspan><tspan x="654" dy="16">• Дистилляция: меньше цена и latency</tspan><tspan x="654" dy="16">• Bias mitigation: контрпримеры</tspan><tspan x="654" dy="16">• Long-context / новый домен / язык</tspan></text><line x1="654" y1="262" x2="888" y2="262" stroke="#b9e7df" stroke-dasharray="3 4"></line><text x="654" y="282" class="f" fill="#0f766e">FT меняет форму, а не добавляет факты</text></g>
+
+    <g filter="url(#sh)"><rect x="938" y="114" width="262" height="184" rx="12" fill="#fff" stroke="#b9e7df"></rect><rect x="938" y="114" width="4.5" height="184" rx="2" fill="#0f766e"></rect><rect x="952" y="126" width="24" height="24" rx="7" fill="#ccfbf1"></rect><text x="964" y="143" text-anchor="middle" class="n" fill="#0f766e">4</text><text x="984" y="143" class="ct" fill="#134e4a">Цена и риски</text><text x="952" y="168" class="o" fill="#1f3d3a">• Alignment tax: падение на др. задачах<tspan x="952" dy="16">• Данные, ML-экспертиза, инфра</tspan><tspan x="952" dy="16">• Своё обслуживание и мониторинг</tspan><tspan x="952" dy="16">• Base-модель обновляется быстрее</tspan><tspan x="952" dy="16">• Catastrophic forgetting</tspan></text><line x1="952" y1="262" x2="1186" y2="262" stroke="#b9e7df" stroke-dasharray="3 4"></line><text x="952" y="282" class="f" fill="#0f766e">TCO = данные + GPU + eval + поддержка</text></g>
+
+    <g filter="url(#sh)"><rect x="1236" y="114" width="280" height="184" rx="12" fill="#fff" stroke="#b9e7df"></rect><rect x="1236" y="114" width="4.5" height="184" rx="2" fill="#0f766e"></rect><rect x="1250" y="126" width="24" height="24" rx="7" fill="#ccfbf1"></rect><text x="1262" y="143" text-anchor="middle" class="n" fill="#0f766e">5</text><text x="1282" y="143" class="ct" fill="#134e4a">Виды адаптации</text><text x="1250" y="168" class="o" fill="#1f3d3a">• Continued pre-training: self-supervised<tspan x="1250" dy="16">• SFT: instruction → response</tspan><tspan x="1250" dy="16">• Preference tuning: RLHF / DPO</tspan><tspan x="1250" dy="16">• Long-context FT; distillation</tspan><tspan x="1250" dy="16">• Bias mitigation / safety SFT</tspan></text><line x1="1250" y1="262" x2="1502" y2="262" stroke="#b9e7df" stroke-dasharray="3 4"></line><text x="1250" y="282" class="f" fill="#0f766e">Сначала выбери, какой сдвиг нужен</text></g>
+
+    <line x1="310" y1="206" x2="336" y2="206" stroke="#0f766e" stroke-width="2" marker-end="url(#aT)"></line>
+    <line x1="608" y1="206" x2="634" y2="206" stroke="#0f766e" stroke-width="2" marker-end="url(#aT)"></line>
+    <line x1="906" y1="206" x2="932" y2="206" stroke="#0f766e" stroke-width="2" marker-end="url(#aT)"></line>
+    <line x1="1204" y1="206" x2="1230" y2="206" stroke="#0f766e" stroke-width="2" marker-end="url(#aT)"></line>
+
+    
+    <rect x="30" y="334" width="1500" height="270" rx="20" fill="#fff7ed" stroke="#fed7aa" stroke-width="1.4"></rect>
+    <text x="54" y="360" class="ll" fill="#c2410c">TRAIN · ДАННЫЕ, ПАМЯТЬ, МЕТОД</text><text x="410" y="360" class="ls" fill="#a16207">обучение: где уходит память и как её экономят PEFT, LoRA и QLoRA</text>
+
+    <g filter="url(#sh)"><rect x="44" y="372" width="234" height="216" rx="12" fill="#fff" stroke="#f3d2b5"></rect><rect x="44" y="372" width="4.5" height="216" rx="2" fill="#c2410c"></rect><rect x="58" y="384" width="24" height="24" rx="7" fill="#ffedd5"></rect><text x="70" y="401" text-anchor="middle" class="n" fill="#c2410c">6</text><text x="90" y="401" class="ct" fill="#7c2d12">Данные и baseline</text><text x="58" y="426" class="o" fill="#432818">• 50–100 примеров — сигнал<tspan x="58" dy="16">• Качество &gt; количество; diversity</tspan><tspan x="58" dy="16">• Train/val/test + golden set</tspan><tspan x="58" dy="16">• Метрика задачи + регрессия</tspan><tspan x="58" dy="16">• Baseline до обучения</tspan></text><line x1="58" y1="554" x2="264" y2="554" stroke="#f3d2b5" stroke-dasharray="3 4"></line><text x="58" y="574" class="f" fill="#c2410c">Без eval-набора не начинай FT</text></g>
+
+    <g filter="url(#sh)"><rect x="297" y="372" width="234" height="216" rx="12" fill="#fff" stroke="#f3d2b5"></rect><rect x="297" y="372" width="4.5" height="216" rx="2" fill="#c2410c"></rect><rect x="311" y="384" width="24" height="24" rx="7" fill="#ffedd5"></rect><text x="323" y="401" text-anchor="middle" class="n" fill="#c2410c">7</text><text x="343" y="401" class="ct" fill="#7c2d12">Память</text><text x="311" y="426" class="o" fill="#432818">• Inference: 1.2 · N · b<tspan x="311" dy="16">• Train: weights+grad+opt+act</tspan><tspan x="311" dy="16">• 7B: 14 GB → full FT ≈ 56 GB</tspan><tspan x="311" dy="16">• 13B: FP32 52 GB / FP16 26 GB</tspan><tspan x="311" dy="16">• Grad 1× + Adam 2× / SGD+M 1×</tspan><tspan x="311" dy="16">• Checkpointing: память ↔ compute</tspan></text><line x1="311" y1="554" x2="517" y2="554" stroke="#f3d2b5" stroke-dasharray="3 4"></line><text x="311" y="574" class="f" fill="#c2410c">Узкое место — optimizer + активации</text></g>
+
+    <g filter="url(#sh)"><rect x="550" y="372" width="234" height="216" rx="12" fill="#fff" stroke="#f3d2b5"></rect><rect x="550" y="372" width="4.5" height="216" rx="2" fill="#c2410c"></rect><rect x="564" y="384" width="24" height="24" rx="7" fill="#ffedd5"></rect><text x="576" y="401" text-anchor="middle" class="n" fill="#c2410c">8</text><text x="596" y="401" class="ct" fill="#7c2d12">Числа и квантизация</text><text x="564" y="426" class="o" fill="#432818">• FP32 4B / FP64 8B; FP16 2B<tspan x="564" dy="16">• BF16: диапазон FP32; TF32 19b</tspan><tspan x="564" dy="16">• INT8 1B; INT4 / FP4 0.5B</tspan><tspan x="564" dy="16">• PTQ после; QAT при обучении</tspan><tspan x="564" dy="16">• LLM.int8: INT8 + FP16 outliers</tspan><tspan x="564" dy="16">• QLoRA: NF4 + double quant</tspan></text><line x1="564" y1="554" x2="770" y2="554" stroke="#f3d2b5" stroke-dasharray="3 4"></line><text x="564" y="574" class="f" fill="#c2410c">Грузи в родном формате: BF16 ≠ FP16</text></g>
+
+    <g filter="url(#sh)"><rect x="803" y="372" width="234" height="216" rx="12" fill="#fff" stroke="#f3d2b5"></rect><rect x="803" y="372" width="4.5" height="216" rx="2" fill="#c2410c"></rect><rect x="817" y="384" width="24" height="24" rx="7" fill="#ffedd5"></rect><text x="829" y="401" text-anchor="middle" class="n" fill="#c2410c">9</text><text x="849" y="401" class="ct" fill="#7c2d12">PEFT vs full FT</text><text x="817" y="426" class="o" fill="#432818">• Full FT: все веса; max память<tspan x="817" dy="16">• Partial FT: ~25% весов (BERT)</tspan><tspan x="817" dy="16">• Adapters: + модули; +latency</tspan><tspan x="817" dy="16">• Soft prompts: prefix, prompt</tspan><tspan x="817" dy="16">• BitFit (bias), IA3, LongLoRA</tspan><tspan x="817" dy="16">• LoRA: 0 latency после merge</tspan></text><line x1="817" y1="554" x2="1023" y2="554" stroke="#f3d2b5" stroke-dasharray="3 4"></line><text x="817" y="574" class="f" fill="#c2410c">Сначала PEFT; full FT — если мало</text></g>
+
+    <g filter="url(#sh)"><rect x="1056" y="372" width="234" height="216" rx="12" fill="#fff" stroke="#f3d2b5"></rect><rect x="1056" y="372" width="4.5" height="216" rx="2" fill="#c2410c"></rect><rect x="1070" y="384" width="24" height="24" rx="7" fill="#ffedd5"></rect><text x="1082" y="401" text-anchor="middle" class="n" fill="#c2410c">10</text><text x="1102" y="401" class="ct" fill="#7c2d12">LoRA / QLoRA</text><text x="1070" y="426" class="o" fill="#432818">• W′ = W + (α/r)·B·A; W заморожен<tspan x="1070" dy="16">• r = 4–64; α:r ≈ 1:8…8:1</tspan><tspan x="1070" dy="16">• Wq/Wk/Wv/Wo (+ MLP); 18M</tspan><tspan x="1070" dy="16">• GPT-3: r 8/4/2 на 1/2/4 матрицах</tspan><tspan x="1070" dy="16">• QLoRA: NF4 → 65B на 48 GB</tspan><tspan x="1070" dy="16">• 100 клиентов: 1.68B vs 23.3M</tspan></text><line x1="1070" y1="554" x2="1276" y2="554" stroke="#f3d2b5" stroke-dasharray="3 4"></line><text x="1070" y="574" class="f" fill="#c2410c">Merge → 0 latency; adapters → гибкость</text></g>
+
+    <g filter="url(#sh)"><rect x="1309" y="372" width="207" height="216" rx="12" fill="#fff" stroke="#f3d2b5"></rect><rect x="1309" y="372" width="4.5" height="216" rx="2" fill="#c2410c"></rect><rect x="1323" y="384" width="24" height="24" rx="7" fill="#ffedd5"></rect><text x="1335" y="401" text-anchor="middle" class="n" fill="#c2410c">11</text><text x="1355" y="401" class="ct" fill="#7c2d12">Гиперпараметры</text><text x="1323" y="426" class="o" fill="#432818">• LR: 1e-7…1e-3; от end LR<tspan x="1323" dy="16">• Batch: максимум по памяти</tspan><tspan x="1323" dy="16">• Grad accum = большой batch</tspan><tspan x="1323" dy="16">• Eff B = B × accum × GPUs</tspan><tspan x="1323" dy="16">• Epochs: 1–2 (M) / 4–10 (тыс.)</tspan><tspan x="1323" dy="16">• Prompt loss weight ≈ 10%</tspan></text><line x1="1323" y1="554" x2="1502" y2="554" stroke="#f3d2b5" stroke-dasharray="3 4"></line><text x="1323" y="574" class="f" fill="#c2410c">LR, batch/accum, epochs, маска</text></g>
+
+    <line x1="282" y1="480" x2="293" y2="480" stroke="#c2410c" stroke-width="2" marker-end="url(#aO)"></line>
+    <line x1="535" y1="480" x2="546" y2="480" stroke="#c2410c" stroke-width="2" marker-end="url(#aO)"></line>
+    <line x1="788" y1="480" x2="799" y2="480" stroke="#c2410c" stroke-width="2" marker-end="url(#aO)"></line>
+    <line x1="1041" y1="480" x2="1052" y2="480" stroke="#c2410c" stroke-width="2" marker-end="url(#aO)"></line>
+    <line x1="1294" y1="480" x2="1305" y2="480" stroke="#c2410c" stroke-width="2" marker-end="url(#aO)"></line>
+
+    
+    <path d="M 1173 588 V 646 H 175 V 696" fill="none" stroke="#6d28d9" stroke-width="2.2" stroke-dasharray="7 6" marker-end="url(#aV)"></path>
+    <rect x="570" y="633" width="210" height="26" rx="13" fill="#fff" stroke="#6d28d9" stroke-width="1.2"></rect>
+    <text x="675" y="650" text-anchor="middle" style="font-size:11px;font-weight:700;fill:#0f766e">зафиксированный adapter →</text>
+
+    
+    <rect x="30" y="672" width="1500" height="242" rx="20" fill="#f5f3ff" stroke="#ddd6fe" stroke-width="1.4"></rect>
+    <text x="54" y="698" class="ll" fill="#6d28d9">SERVE · MERGE, EVAL, МАСШТАБ</text><text x="430" y="698" class="ls" fill="#7c3aed">выпуск: merge или adapters, доказательство выигрыша и дистилляция</text>
+
+    <g filter="url(#sh)"><rect x="44" y="710" width="348" height="188" rx="12" fill="#fff" stroke="#ddd6fe"></rect><rect x="44" y="710" width="4.5" height="188" rx="2" fill="#6d28d9"></rect><rect x="58" y="722" width="24" height="24" rx="7" fill="#ede9fe"></rect><text x="70" y="739" text-anchor="middle" class="n" fill="#6d28d9">12</text><text x="90" y="739" class="ct" fill="#4c1d95">Merge vs multi-LoRA</text><text x="58" y="764" class="o" fill="#2e1065">• Merge: W′ = W + B·A → одна модель, 0 latency<tspan x="58" dy="16">• Multi-LoRA: 1 база + адаптеры per request/tenant</tspan><tspan x="58" dy="16">• 100 клиентов: 1.68B (merged) vs 23.3M params</tspan><tspan x="58" dy="16">• Плата: adapter overhead в compute/памяти</tspan><tspan x="58" dy="16">• 1 задача → merge; много задач → adapters</tspan></text><line x1="58" y1="860" x2="378" y2="860" stroke="#ddd6fe" stroke-dasharray="3 4"></line><text x="58" y="882" class="f" fill="#6d28d9">Merge для скорости; adapters для гибкости</text></g>
+
+    <g filter="url(#sh)"><rect x="416" y="710" width="348" height="188" rx="12" fill="#fff" stroke="#ddd6fe"></rect><rect x="416" y="710" width="4.5" height="188" rx="2" fill="#6d28d9"></rect><rect x="430" y="722" width="24" height="24" rx="7" fill="#ede9fe"></rect><text x="442" y="739" text-anchor="middle" class="n" fill="#6d28d9">13</text><text x="462" y="739" class="ct" fill="#4c1d95">Model merging</text><text x="430" y="764" class="o" fill="#2e1065">• Task vector: τ = θ_ft − θ_base; task arithmetic<tspan x="430" dy="16">• Linear: среднее/взвешенное; SLERP: дуга (2 модели)</tspan><tspan x="430" dy="16">• TIES: top-20% Δ + выбор знака; DARE: drop + rescale</tspan><tspan x="430" dy="16">• Layer stacking: слои разных FT (SOLAR → 48 слоёв)</tspan><tspan x="430" dy="16">• Concatenation: шире и дороже; обычно не нужно</tspan></text><line x1="430" y1="860" x2="750" y2="860" stroke="#ddd6fe" stroke-dasharray="3 4"></line><text x="430" y="882" class="f" fill="#6d28d9">Сначала eval: слияние может ломать навыки</text></g>
+
+    <g filter="url(#sh)"><rect x="788" y="710" width="348" height="188" rx="12" fill="#fff" stroke="#ddd6fe"></rect><rect x="788" y="710" width="4.5" height="188" rx="2" fill="#6d28d9"></rect><rect x="802" y="722" width="24" height="24" rx="7" fill="#ede9fe"></rect><text x="814" y="739" text-anchor="middle" class="n" fill="#6d28d9">14</text><text x="834" y="739" class="ct" fill="#4c1d95">Eval и rollout</text><text x="802" y="764" class="o" fill="#2e1065">• Holdout: task metric ↑ и регрессия не ↓<tspan x="802" dy="16">• A/B, canary, human review; смотреть отказы</tspan><tspan x="802" dy="16">• Версия = base + adapter + data + hyperparams</tspan><tspan x="802" dy="16">• Мониторить drift, жалобы, latency, cost</tspan><tspan x="802" dy="16">• Base обновилась → переоценить / переобучить</tspan></text><line x1="802" y1="860" x2="1122" y2="860" stroke="#ddd6fe" stroke-dasharray="3 4"></line><text x="802" y="882" class="f" fill="#6d28d9">Выигрыш на своей задаче — единственный критерий</text></g>
+
+    <g filter="url(#sh)"><rect x="1160" y="710" width="356" height="188" rx="12" fill="#fff" stroke="#ddd6fe"></rect><rect x="1160" y="710" width="4.5" height="188" rx="2" fill="#6d28d9"></rect><rect x="1174" y="722" width="24" height="24" rx="7" fill="#ede9fe"></rect><text x="1186" y="739" text-anchor="middle" class="n" fill="#6d28d9">15</text><text x="1206" y="739" class="ct" fill="#4c1d95">Дистилляция и масштаб</text><text x="1174" y="764" class="o" fill="#2e1065">• Teacher (сильная модель) → данные → student<tspan x="1174" dy="16">• Progression: дешёвый → средний → лучший → frontier</tspan><tspan x="1174" dy="16">• Distillation: сильная + мало данных → генерация → маленькая</tspan><tspan x="1174" dy="16">• Сначала проверь: может, хватит prompt / RAG</tspan></text><line x1="1174" y1="860" x2="1502" y2="860" stroke="#ddd6fe" stroke-dasharray="3 4"></line><text x="1174" y="882" class="f" fill="#6d28d9">Маленький FT на узкой задаче бьёт большого</text></g>
+
+    <line x1="396" y1="804" x2="411" y2="804" stroke="#6d28d9" stroke-width="2" marker-end="url(#aV)"></line>
+    <line x1="768" y1="804" x2="783" y2="804" stroke="#6d28d9" stroke-width="2" marker-end="url(#aV)"></line>
+    <line x1="1140" y1="804" x2="1155" y2="804" stroke="#6d28d9" stroke-width="2" marker-end="url(#aV)"></line>
+
+    
+    <text x="44" y="944" class="sl">СКВОЗНЫЕ КОНТУРЫ · РАБОТАЮТ НАД ВСЕМИ ПЛОСКОСТЯМИ</text>
+    <g filter="url(#sh)"><rect x="41" y="962" width="479" height="156" rx="10" fill="#faf5ff" stroke="#d8b4fe"></rect><rect x="55" y="974" width="24" height="24" rx="7" fill="#ede9fe"></rect><text x="67" y="991" text-anchor="middle" class="n" fill="#7c3aed">16</text><text x="87" y="991" class="ct" fill="#4c1d95">Evaluation &amp; data</text><text x="55" y="1018" class="co" fill="#2e1065">• Baseline + golden set + holdout; метрика задачи и регрессия<tspan x="55" dy="22">• AI judge + люди; слепые сравнения версий и протокол оценки</tspan><tspan x="55" dy="22">• Ошибки данных: leakage, imbalance, too few, stale, PII</tspan><tspan x="55" dy="22">• Data flywheel: прод → ошибки → разметка → новый SFT</tspan></text></g>
+
+    <g filter="url(#sh)"><rect x="540.5" y="962" width="479" height="156" rx="10" fill="#fff1f2" stroke="#fecdd3"></rect><rect x="554.5" y="974" width="24" height="24" rx="7" fill="#ffe4e6"></rect><text x="566.5" y="991" text-anchor="middle" class="n" fill="#e11d48">17</text><text x="586.5" y="991" class="ct" fill="#881337">Bias &amp; safety</text><text x="554.5" y="1018" class="co" fill="#4c0519">• Bias mitigation: контрпримеры в SFT + red teaming<tspan x="554.5" dy="22">• FT может снять guardrails; проверяй safety после обучения</tspan><tspan x="554.5" dy="22">• PII, лицензии, consent и provenance датасета</tspan><tspan x="554.5" dy="22">• Catastrophic forgetting / alignment tax → regression eval</tspan></text></g>
+
+    <g filter="url(#sh)"><rect x="1040" y="962" width="479" height="156" rx="10" fill="#eff6ff" stroke="#bfdbfe"></rect><rect x="1054" y="974" width="24" height="24" rx="7" fill="#dbeafe"></rect><text x="1066" y="991" text-anchor="middle" class="n" fill="#2563eb">18</text><text x="1086" y="991" class="ct" fill="#1e3a8a">Cost &amp; ops</text><text x="1054" y="1018" class="co" fill="#172554">• TCO: данные + GPU + eval + хранение + поддержка<tspan x="1054" dy="22">• Base обновилась → пересмотри adapter и переоцени качество</tspan><tspan x="1054" dy="22">• Реестр версий: base + adapter + dataset + config</tspan><tspan x="1054" dy="22">• Serving: merged = 0 latency; adapters = +overhead</tspan></text></g>
+
+    <text x="44" y="1160" font-size="10.8" fill="#64748b">RAG и prompting, experiment tracking, structured output и context budget — смежные практики из других разделов; в главе 7 они упоминаются как часть production-контура fine-tuning. Номера узлов совпадают с карточками ниже.</text>
+    </svg>
+    <figcaption><b>Как читать:</b> 1–5 — стоит ли фине-тюнить и какую задачу решаем; 6–11 — где уходит память и какой метод выбрать; 12–15 — как выпускать и оценивать; 16–18 — evaluation, bias &amp; safety, стоимость и операции, работающие на всех плоскостях.</figcaption>
+  </figure>
+</section>
+<section id="nodes" class="panel">
+  <div class="sec-head">
+    <span class="kicker">Узлы</span>
+    <h2>Что делает каждый узел, какие есть варианты и где риск</h2>
+    <p class="sec-sub">Читай сверху вниз: Decide (1–5), Train (6–11), Serve (12–15), затем сквозные контуры (16–18). В каждой карточке — назначение, варианты и правило.</p>
+  </div>
+  <h3 class="plane-title">Decide · выбор пути <small>1–5 · сначала диагноз и eval; FT — последняя ступень</small></h3>
+  <div class="node-grid">
+      <article class="node decide" id="n1">
+        <div class="node-top">
+          <span class="num">1</span>
+          <h4>Диагноз ошибки</h4>
+          <span class="badge">decide</span>
+        </div>
+        <p class="purpose">Понять, чего не хватает модели: знаний или поведения — и не платить за fine-tuning там, где хватит RAG.</p>
+        <ul class="opts">
+          <li><b>Факты / свежесть / приватность</b> → RAG: модель не знает или знает устаревшее</li>
+          <li><b>Формат / стиль / тон / следование инструкциям</b> → fine-tuning</li>
+          <li><b>Оба симптома</b> → сначала RAG (быстро добавляет факты), потом FT для поведения</li>
+          <li><b>Нет eval-набора и метрики</b> → сначала замер baseline, иначе непонятно, помогло ли</li>
+        </ul>
+        <p class="rule"><b>Правило:</b> Спроси: «модель не знает» или «модель знает, но делает не так?» Первое — RAG, второе — fine-tuning.</p>
+      </article>
+      <article class="node decide" id="n2">
+        <div class="node-top">
+          <span class="num">2</span>
+          <h4>Лестница адаптации</h4>
+          <span class="badge">decide</span>
+        </div>
+        <p class="purpose">Выбрать самую дешёвую ступень, которая решает задачу; FT — последняя, а не первая.</p>
+        <ul class="opts">
+          <li><b>Prompt engineering</b> → системный промпт, формат, критерии</li>
+          <li><b>Few-shot</b> → примеры (ориентир до ~50); если 50–100 примеров не дают сигнала, FT может не помочь</li>
+          <li><b>RAG / advanced RAG</b> → доступ к внешним и свежим знаниям</li>
+          <li><b>Fine-tuning</b> → если нужна новая форма/навык, а не новые факты</li>
+          <li><b>Task decomposition</b> → разбить сложную задачу на простые; иногда дешевле FT</li>
+        </ul>
+        <p class="rule"><b>Правило:</b> FT — последняя ступень. Сначала исчерпай prompt, few-shot и RAG.</p>
+      </article>
+      <article class="node decide" id="n3">
+        <div class="node-top">
+          <span class="num">3</span>
+          <h4>Когда FT оправдан</h4>
+          <span class="badge">decide</span>
+        </div>
+        <p class="purpose">Где fine-tuning действительно даёт то, чего не дают промпты и retrieval.</p>
+        <ul class="opts">
+          <li><b>Поведение:</b> стабильный формат, стиль, тон, следование сложным инструкциям</li>
+          <li><b>Доменный синтаксис:</b> редкий SQL-диалект, DSL, сложные схемы, которых мало в pre-training</li>
+          <li><b>Дистилляция:</b> перенести поведение большой модели в маленькую → ниже цена и latency</li>
+          <li><b>Bias mitigation:</b> контрпримеры и сбалансированные данные против нежелательных ассоциаций</li>
+          <li><b>Домен / язык / long-context:</b> continued pre-training или long-context FT</li>
+        </ul>
+        <p class="rule"><b>Правило:</b> FT оправдан, когда меняем форму или поведение; для новых фактов — RAG.</p>
+      </article>
+      <article class="node decide" id="n4">
+        <div class="node-top">
+          <span class="num">4</span>
+          <h4>Цена и риски</h4>
+          <span class="badge">decide</span>
+        </div>
+        <p class="purpose">Понять, что FT — это продукт и инфраструктура, а не одноразовый запуск обучения.</p>
+        <ul class="opts">
+          <li><b>Alignment tax:</b> улучшение на задаче A может ухудшить задачи B и C</li>
+          <li><b>Данные и экспертиза:</b> нужны чистые пары, разметка, ML-инженер</li>
+          <li><b>Своя инфраструктура:</b> GPU, serving, мониторинг, обновления, инциденты</li>
+          <li><b>Base-модель обновляется быстрее</b>, чем команда успевает переобучать свой FT</li>
+          <li><b>Многое достижимо промптом или RAG</b> — сначала проверь это</li>
+        </ul>
+        <p class="rule"><b>Правило:</b> Считай TCO: данные + GPU + eval + хранение + поддержка. Если выгода неясна — не начинай.</p>
+      </article>
+      <article class="node decide" id="n5">
+        <div class="node-top">
+          <span class="num">5</span>
+          <h4>Виды адаптации</h4>
+          <span class="badge">decide</span>
+        </div>
+        <p class="purpose">Выбрать тип обучения под нужный сдвиг: знания домена, инструкции, предпочтения, контекст.</p>
+        <ul class="opts">
+          <li><b>Continued pre-training:</b> self-supervised next-token на доменных/языковых данных без разметки</li>
+          <li><b>SFT (supervised fine-tuning):</b> пары instruction → response; стиль, формат, tool use</li>
+          <li><b>Preference tuning:</b> RLHF / DPO — выравнивание под предпочтения человека</li>
+          <li><b>Long-context FT:</b> расширение окна и обучение работе с длинным контекстом</li>
+          <li><b>Distillation / bias mitigation:</b> перенос поведения или работа с предвзятостью</li>
+        </ul>
+        <p class="rule"><b>Правило:</b> Сначала выбери, какой именно сдвиг нужен: знания, инструкции, предпочтения или контекст.</p>
+      </article>
+  </div>
+
+  <h3 class="plane-title train">Train · данные, память, метод <small>6–11 · обучение: где уходит память и как её экономят PEFT, LoRA и QLoRA</small></h3>
+  <div class="node-grid">
+      <article class="node train" id="n6">
+        <div class="node-top">
+          <span class="num">6</span>
+          <h4>Данные и baseline</h4>
+          <span class="badge">train</span>
+        </div>
+        <p class="purpose">Убедиться, что есть сигнал, чистые данные и измеримый baseline до траты GPU.</p>
+        <ul class="opts">
+          <li><b>50–100 примеров</b> — достаточно, чтобы увидеть первый сигнал; если его нет, FT скорее не поможет</li>
+          <li><b>Качество > количество:</b> чистые, разнообразные, сбалансированные, без дублей и PII</li>
+          <li><b>Сплиты:</b> train / validation / test; golden set для сравнения версий</li>
+          <li><b>Метрика задачи + регрессия</b> на старые задачи и safety</li>
+          <li><b>Baseline:</b> замерить базовую модель и промпт до обучения</li>
+        </ul>
+        <p class="rule"><b>Правило:</b> Нет eval-набора и baseline → не начинай FT: нечем доказать выигрыш.</p>
+      </article>
+      <article class="node train" id="n7">
+        <div class="node-top">
+          <span class="num">7</span>
+          <h4>Память</h4>
+          <span class="badge">train</span>
+        </div>
+        <p class="purpose">Понять, почему обучение дороже инференса и где именно уходит GPU-память.</p>
+        <ul class="opts">
+          <li><b>Inference:</b> <code>M ≈ 1.2 × N × b</code> (b — байт на параметр; 1.2 — KV/активации/оверхед)</li>
+          <li><b>Training:</b> веса + градиенты + optimizer states + активации</li>
+          <li><b>7B:</b> FP16-веса 14 ГБ; полный FT с 16-битным Adam ≈ 56 ГБ (14 + 42)</li>
+          <li><b>13B:</b> только веса FP32 52 ГБ, FP16 26 ГБ; инференс FP16 ≈ 31 ГБ</li>
+          <li><b>На trainable параметр:</b> градиент 1×; SGD+M 1×; Adam 2× состояния оптимизатора</li>
+          <li><b>Gradient checkpointing:</b> не хранить все активации, пересчитывать → меньше памяти, больше compute</li>
+        </ul>
+        <p class="rule"><b>Правило:</b> Узкое место — не веса, а градиенты, optimizer states и активации. Считай память до выбора метода.</p>
+      </article>
+      <article class="node train" id="n8">
+        <div class="node-top">
+          <span class="num">8</span>
+          <h4>Форматы и квантизация</h4>
+          <span class="badge">train</span>
+        </div>
+        <p class="purpose">Выбрать числовой формат и способ квантизации, чтобы влезть в GPU и не потерять качество.</p>
+        <ul class="opts">
+          <li><b>FP32 (4 Б) / FP64 (8 Б):</b> точно и дорого; <b>FP16 (2 Б):</b> узкий диапазон; <b>BF16 (2 Б):</b> диапазон как FP32, меньше точности</li>
+          <li><b>TF32 (19 бит)</b> для matmul на NVIDIA; <b>INT8 (1 Б)</b> и <b>INT4 / FP4 (0.5 Б)</b> — целочисленная/низкобитная квантизация</li>
+          <li><b>PTQ (post-training):</b> квантизация готовой модели; <b>QAT (quantization-aware training):</b> учитывает low-bit при обучении</li>
+          <li><b>LLM.int8():</b> INT8-матумки + FP16 для outlier-измерений</li>
+          <li><b>QLoRA:</b> NF4 + double quantization + paged optimizer; <b>BitNet b1.58:</b> тернарные веса {-1,0,1} ≈ 1.58 бита, обучение с нуля</li>
+          <li><b>Риск:</b> ошибки округления накапливаются; загружай модель в родном формате (BF16 ≠ FP16)</li>
+        </ul>
+        <p class="rule"><b>Правило:</b> Сначала проверь качество после квантизации на своём eval; формат загрузки должен совпадать с обучением.</p>
+      </article>
+      <article class="node train" id="n9">
+        <div class="node-top">
+          <span class="num">9</span>
+          <h4>PEFT vs full FT</h4>
+          <span class="badge">train</span>
+        </div>
+        <p class="purpose">Обучать все параметры или небольшую часть — и какими методами это делают.</p>
+        <ul class="opts">
+          <li><b>Full FT:</b> все параметры; максимум памяти, данных и риск catastrophic forgetting</li>
+          <li><b>Partial FT:</b> заморозить ранние слои; Houlsby et al. (2019): ~25% параметров BERT Large хватает для GLUE, но это не экономично</li>
+          <li><b>Adapters:</b> маленькие bottleneck-модули в блоки; ~3% параметров, качество близко к full FT, но +latency</li>
+          <li><b>LoRA:</b> низкоранговые A/B, без inference-overhead после merge</li>
+          <li><b>Soft prompts:</b> prefix tuning (в каждом слое), prompt tuning (только вход), P-tuning; меньше изучены, сложнее батчить</li>
+          <li><b>Другие PEFT:</b> BitFit (только bias), IA3 (обучаемые векторы), LongLoRA (длинный контекст)</li>
+        </ul>
+        <p class="rule"><b>Правило:</b> Начинай с PEFT (LoRA/QLoRA); full FT — когда PEFT не даёт нужного качества и есть данные/бюджет.</p>
+      </article>
+      <article class="node train" id="n10">
+        <div class="node-top">
+          <span class="num">10</span>
+          <h4>LoRA / QLoRA</h4>
+          <span class="badge">train</span>
+        </div>
+        <p class="purpose">Научиться обновлять модель маленькими низкоранговыми матрицами и обучить 65B на одной GPU.</p>
+        <ul class="opts">
+          <li><b>Формула:</b> <code>W′ = W + (α/r)·B·A</code>; W заморожен, A и B учатся; B стартует с нуля, A — случайно</li>
+          <li><b>Параметры:</b> <code>r·(d_in + d_out)</code> на матрицу; <b>r = 4–64</b> обычно; α:r ≈ 1:8…8:1</li>
+          <li><b>Куда:</b> Wq, Wk, Wv, Wo; MLP (gate/up/down) тоже полезны; фиксированный бюджет 18M на GPT-3: r=8/4/2 на 1/2/4 матрицах</li>
+          <li><b>Наблюдение:</b> лучше распределить ранг по Wq+Wv (r=4) или всем Wq/Wk/Wv/Wo (r=2), чем один r=8</li>
+          <li><b>QLoRA:</b> 4-битная NF4-база + LoRA + paged optimizer → 65B на 1×48 ГБ; Guanaco 65B ≈ 99.3% ChatGPT на Vicuna, но ниже GPT-4</li>
+          <li><b>Multi-LoRA:</b> 100 клиентов: merged 1.68B параметров vs adapters 23.3M; adapter serving даёт гибкость, merged — 0 latency</li>
+        </ul>
+        <p class="rule"><b>Правило:</b> LoRA для экономии памяти и адаптеров; QLoRA — когда не влезает даже замороженная база; после merge latency не растёт.</p>
+      </article>
+      <article class="node train" id="n11">
+        <div class="node-top">
+          <span class="num">11</span>
+          <h4>Гиперпараметры</h4>
+          <span class="badge">train</span>
+        </div>
+        <p class="purpose">Настроить обучение так, чтобы оно сошлось и не переобучилось.</p>
+        <ul class="opts">
+          <li><b>Learning rate:</b> 1e-7…1e-3; старт от end-of-pretraining LR × (0.1–1); для LoRA часто выше; warmup + decay</li>
+          <li><b>Batch size:</b> больше — стабильнее, но ограничен памятью; <b>gradient accumulation</b> симулирует большой batch</li>
+          <li><b>Effective batch</b> = batch × accumulation × число GPU; следи за loss и масштабируй LR</li>
+          <li><b>Epochs:</b> 1–2 для миллионов примеров, 4–10 для тысяч; early stopping по validation loss</li>
+          <li><b>Prompt loss weight:</b> ориентир ≈10% для промпта при 100% для ответа; маскируй prompt-токены, чтобы учить ответ</li>
+          <li><b>Overfitting:</b> val loss растёт, а train падает → меньше epochs, LoRA-ранг/данные, регуляризация</li>
+        </ul>
+        <p class="rule"><b>Правило:</b> Главные ручки: LR, batch/accum, epochs и маска лосса. Начинай с малого LR и короткого прогона.</p>
+      </article>
+  </div>
+
+  <h3 class="plane-title serve">Serve · merge, eval, масштаб <small>12–15 · выпуск: merge или adapters, доказательство выигрыша и дистилляция</small></h3>
+  <div class="node-grid">
+      <article class="node serve" id="n12">
+        <div class="node-top">
+          <span class="num">12</span>
+          <h4>Merge vs multi-LoRA</h4>
+          <span class="badge">serve</span>
+        </div>
+        <p class="purpose">Выбрать, как отдавать обученные адаптеры: влить в базу или держать отдельно.</p>
+        <ul class="opts">
+          <li><b>Merge:</b> <code>W′ = W + (α/r)·B·A</code>; одна модель, 0 дополнительной latency, проще деплой</li>
+          <li><b>Adapter serving:</b> одна база + адаптеры per request / tenant / task; базу не копируем</li>
+          <li><b>Multi-LoRA:</b> 100 клиентов → 23.3M параметров адаптеров вместо 1.68B при слиянии; адаптеры можно грузить с CPU по мере запроса</li>
+          <li><b>Плата:</b> adapter overhead в compute/памяти, сложнее batching и маршрутизация</li>
+          <li><b>Правило выбора:</b> одна задача и максимум скорости → merge; много задач/клиентов → adapters</li>
+        </ul>
+        <p class="rule"><b>Правило:</b> Merge для скорости; adapters для гибкости. Один и тот же adapter можно версионировать отдельно от базы.</p>
+      </article>
+      <article class="node serve" id="n13">
+        <div class="node-top">
+          <span class="num">13</span>
+          <h4>Model merging</h4>
+          <span class="badge">serve</span>
+        </div>
+        <p class="purpose">Собрать одну multitask-модель из нескольких fine-tuned, не обучая всё вместе и не теряя навыки.</p>
+        <ul class="opts">
+          <li><b>Task vector:</b> <code>τ = θ_ft − θ_base</code>; task arithmetic: <code>θ = θ_base + Σ λᵢτᵢ</code>, можно добавлять и вычитать навыки</li>
+          <li><b>Linear / soup:</b> среднее или взвешенное; <b>SLERP:</b> интерполяция по дуге на сфере, сохраняет норму весов; только для 2 моделей</li>
+          <li><b>TIES:</b> оставить top-20% |Δ|, выбрать знак по большинству, объединять согласные; меньше интерференции</li>
+          <li><b>DARE:</b> случайно выбросить p% Δ и домножить остаток на 1/(1−p); часто 90–99%, комбинируют с TIES/linear</li>
+          <li><b>Layer stacking:</b> слои из разных FT (SOLAR — depthwise upscaling до 48 слоёв); обычно нужен ещё fine-tune</li>
+          <li><b>Concatenation:</b> объединить матрицы/адаптеры по ширине → больше параметров и памяти; обычно не рекомендуется</li>
+        </ul>
+        <p class="rule"><b>Правило:</b> Слияние — без градиентов, но не без eval: проверяй все навыки и конфликты; для 2 моделей начни со SLERP.</p>
+      </article>
+      <article class="node serve" id="n14">
+        <div class="node-top">
+          <span class="num">14</span>
+          <h4>Eval и rollout</h4>
+          <span class="badge">serve</span>
+        </div>
+        <p class="purpose">Доказать, что FT улучшил целевую задачу и не сломал остальное, до выкатки.</p>
+        <ul class="opts">
+          <li><b>Holdout:</b> task metric ↑ на отложенных данных; регрессия на старых задачах и general capabilities не ↓</li>
+          <li><b>Human review + AI judge:</b> слепые парные сравнения base vs FT; рубрики и эталоны</li>
+          <li><b>Online:</b> canary / A/B, смотреть отказы, формат, длину, галлюцинации, latency, стоимость</li>
+          <li><b>Версия:</b> base-модель + adapter + датасет + гиперпараметры + eval-протокол</li>
+          <li><b>Мониторинг:</b> drift, жалобы, доля ошибок; обновление базы → переоценка/переобучение</li>
+        </ul>
+        <p class="rule"><b>Правило:</b> Выигрыш на своей задаче — единственный критерий. Нет регрессионного eval — не выкатывай.</p>
+      </article>
+      <article class="node serve" id="n15">
+        <div class="node-top">
+          <span class="num">15</span>
+          <h4>Дистилляция и масштаб</h4>
+          <span class="badge">serve</span>
+        </div>
+        <p class="purpose">Сделать поведение сильной модели дешевле: перенести его в меньшую модель или выбрать правильный размер.</p>
+        <ul class="opts">
+          <li><b>Progression path:</b> дешёвая модель → средняя → лучшая → frontier; замерять качество/цену и выбрать минимально достаточную</li>
+          <li><b>Distillation path:</b> сильная teacher-модель + небольшой seed-набор → сгенерировать больше данных → отфильтровать → обучить student</li>
+          <li><b>Зачем:</b> меньше latency и стоимость инференса; иногда маленькая FT-модель бьёт большую общую на узкой задаче</li>
+          <li><b>Риск:</b> ошибки teacher копируются; проверяй качество синтетики и условия провайдера</li>
+          <li><b>Связка:</b> RAG + маленькая FT-модель часто дешевле и лучше одной огромной</li>
+        </ul>
+        <p class="rule"><b>Правило:</b> Считай стоимость инференса, а не только обучения; дистилляция — способ купить качество за меньшие деньги.</p>
+      </article>
+  </div>
+
+  <h3 class="plane-title cross">Сквозные контуры <small>16–18 · работают над всеми плоскостями</small></h3>
+  <div class="node-grid">
+
+  </div>
+</section>
+<section id="when" class="panel">
+  <div class="sec-head">
+    <span class="kicker orange">Решение</span>
+    <h2>Когда fine-tuning оправдан, а когда нет</h2>
+    <p class="sec-sub">Fine-tuning подгоняет модель под форму и поведение; RAG добавляет факты. Выбирай по симптому, а не по моде.</p>
+  </div>
+  <div class="grid-2">
+    <div class="subcard">
+      <h4>Когда FT оправдан ✅</h4>
+      <ul class="list">
+        <li><b>Поведение:</b> стабильный формат, стиль, тон, следование сложным инструкциям.</li>
+        <li><b>Доменный синтаксис:</b> редкий SQL-диалект, DSL, сложные схемы, которых мало в pre-training.</li>
+        <li><b>Дистилляция:</b> перенос поведения большой модели в маленькую → ниже цена и latency.</li>
+        <li><b>Bias mitigation:</b> контрпримеры и сбалансированные данные против нежелательных ассоциаций.</li>
+        <li><b>Домен / язык / long-context:</b> continued pre-training или long-context FT.</li>
+      </ul>
+    </div>
+    <div class="subcard">
+      <h4>Когда FT не нужен ❌</h4>
+      <ul class="list rose">
+        <li><b>Нужны новые факты / свежесть</b> → RAG, а не FT.</li>
+        <li><b>Нет eval-набора</b> → сначала замер baseline.</li>
+        <li><b>Мало данных (<<50)</b> → промпт / few-shot / RAG.</li>
+        <li><b>Base обновится скоро</b> → FT устареет быстрее, чем успеешь переобучить.</li>
+        <li><b>Неизвестна причина ошибки</b> → диагностируй: знания или поведение.</li>
+      </ul>
+    </div>
+  </div>
+  <div class="callout blue">
+    <b>RAG first, then FT.</b> Если есть и информационные, и поведенческие провалы — начинай с RAG (добавляет факты быстро), потом дообучи модель под нужное поведение. Они дополняют, а не исключают друг друга.
+  </div>
+  <div class="decision-grid" style="margin-top:10px">
+    <li><b>Prompt</b> <span class="arrow">→</span> инструкции без изменения весов; дешёво, быстро итерировать</li>
+    <li><b>Few-shot</b> <span class="arrow">→</span> примеры в промпте (до ~50); если не помогает — следующий шаг</li>
+    <li><b>RAG / advanced RAG</b> <span class="arrow">→</span> доступ к внешним и свежим знаниям</li>
+    <li><b>Fine-tuning</b> <span class="arrow">→</span> новая форма/навык, а не новые факты</li>
+    <li><b>Task decomposition</b> <span class="arrow">→</span> разбить на простые задачи; иногда дешевле FT</li>
+    <li><b>Дистилляция</b> <span class="arrow">→</span> перенос поведения в меньшую модель</li>
+  </div>
+</section>
+<section id="memory" class="panel">
+  <div class="sec-head">
+    <span class="kicker orange">Память</span>
+    <h2>Почему обучение дороже инференса и где уходит GPU-память</h2>
+    <p class="sec-sub">Память — узкое место fine-tuning. Считай до выбора метода, а не после OOM.</p>
+  </div>
+  <div class="formula-grid">
+    <div class="formula">
+      <div class="flabel">Инференс</div>
+      <code>M ≈ 1.2 × N × b</code>
+      <small>N — число параметров, b — байт на параметр, 1.2 — KV-кеш + активации + оверхед.</small>
+    </div>
+    <div class="formula">
+      <div class="flabel">Обучение</div>
+      <code>веса + градиенты + optimizer states + активации</code>
+      <small>На 1 trainable параметр: градиент 1×; SGD+momentum +1×; Adam +2× состояний оптимизатора.</small>
+    </div>
+    <div class="formula">
+      <div class="flabel">7B, 16-бит Adam</div>
+      <code>≈ 56 ГБ (14 веса + 42 градиенты+оптимизатор)</code>
+      <small>FP16-веса 7B ≈ 14 ГБ; полное fine-tuning в 4× больше весов.</small>
+    </div>
+  </div>
+  <div class="stats">
+    <div class="stat"><div class="big">13B FP32 / FP16</div><p>только веса: 52 ГБ / 26 ГБ; инференс FP16 ≈ 31 ГБ.</p></div>
+    <div class="stat"><div class="big">Gradient checkpointing</div><p>пересчитывает активации вместо хранения: меньше памяти, больше compute.</p></div>
+    <div class="stat"><div class="big">Узкое место</div><p>не веса, а градиенты, optimizer states и активации.</p></div>
+  </div>
+  <div class="callout">
+    <b>Правило:</b> перед выбором метода посчитай память для своей модели и конфигурации. PEFT обучает лишь малую долю параметров — именно поэтому он влезает там, где полное FT не влезет.
+  </div>
+</section>
+<section id="formats" class="panel">
+  <div class="sec-head">
+    <span class="kicker orange">Форматы</span>
+    <h2>Числовые форматы и квантизация</h2>
+    <p class="sec-sub">Неправильный формат вызывает тихое ухудшение качества. Загружай модель в том же формате, в котором обучалась.</p>
+  </div>
+  <div class="table-wrap">
+    <table class="cmp">
+      <thead>
+        <tr><th>Формат</th><th>Байт на параметр</th><th>Особенности</th><th>Где используется</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>FP64</td><td>8</td><td>Максимальная точность</td><td>Научные вычисления, редко в LLM</td></tr>
+        <tr><td>FP32</td><td>4</td><td>Полная точность</td><td>Обучение, эталонные измерения</td></tr>
+        <tr><td>TF32</td><td>~2 (19 бит)</td><td>Matmul на NVIDIA, быстрее FP32</td><td>Обучение на Ampere+</td></tr>
+        <tr><td>FP16</td><td>2</td><td>Высокая точность, узкий диапазон</td><td>Инференс, обучение (нужен loss scaling)</td></tr>
+        <tr><td>BF16</td><td>2</td><td>Диапазон как FP32, меньше точности</td><td>Llama 2 нативный, обучение</td></tr>
+        <tr><td>INT8</td><td>1</td><td>Целочисленная квантизация</td><td>LLM.int8(): INT8 матумки + FP16 выбросы</td></tr>
+        <tr><td>INT4 / FP4</td><td>0.5</td><td>Низкобитная квантизация</td><td>QLoRA (NF4), агрессивное сжатие</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="table-note">Размер весов ≈ число параметров × байт. Ошибки округления накапливаются — всегда проверяй качество после квантизации на своём eval.</div>
+  <div class="grid-2" style="margin-top:13px">
+    <div class="subcard">
+      <h4>PTQ vs QAT</h4>
+      <ul class="list">
+        <li><b>PTQ (post-training):</b> квантизация готовой модели; быстро, но может терять качество.</li>
+        <li><b>QAT (quantization-aware training):</b> обучение с учётом low-бит точности; лучше качество, дороже.</li>
+      </ul>
+    </div>
+    <div class="subcard">
+      <h4>QLoRA</h4>
+      <ul class="list violet">
+        <li>4-битовая NF4-база + LoRA + double quantization + paged optimizer.</li>
+        <li>65B на одной 48-ГБ GPU; Guanaco 65B ≈ 99.3% ChatGPT на Vicuna.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+<section id="peft" class="panel">
+  <div class="sec-head">
+    <span class="kicker violet">PEFT</span>
+    <h2>Parameter-efficient fine-tuning vs полное FT</h2>
+    <p class="sec-sub">Обучать все параметры или небольшую часть — и какими методами это делают.</p>
+  </div>
+  <div class="table-wrap">
+    <table class="cmp">
+      <thead>
+        <tr><th>Метод</th><th>Суть</th><th>Обучаемых параметров</th><th>Особенности</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>Full FT</td><td>Все параметры модели</td><td>100%</td><td>Максимальная память и данные; риск catastrophic forgetting</td></tr>
+        <tr><td>Partial FT</td><td>Заморозить ранние слои</td><td>~25% (BERT Large)</td><td>Houlsby et al. (2019) хватает для GLUE, но неэкономично</td></tr>
+        <tr><td>Adapters</td><td>Маленькие bottleneck-модули в блоки</td><td>~3%</td><td>Качество близко к full FT, но +inference latency</td></tr>
+        <tr><td>LoRA</td><td>Низкоранговые матрицы A и B</td><td>r·(din + dout)</td><td>W заморожен, после merge — 0 latency</td></tr>
+        <tr><td>Soft prompts</td><td>Prefix / prompt tuning</td><td>Мало</td><td>Сложнее батчить, реже используются</td></tr>
+        <tr><td>Другие PEFT</td><td>BitFit, IA3, LongLoRA</td><td>Очень мало</td><td>Точечные обновления (bias, векторы, длинный контекст)</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="callout blue">
+    <b>Правило:</b> начинай с PEFT (LoRA/QLoRA); полное FT — когда PEFT не даёт нужного качества и есть данные и бюджет.
+  </div>
+</section>
+<section id="merge" class="panel">
+  <div class="sec-head">
+    <span class="kicker violet">Model merging</span>
+    <h2>Слияние нескольких fine-tuned моделей в одну</h2>
+    <p class="sec-sub">Избегает catastrophic forgetting и не требует одновременного обучения всех задач.</p>
+  </div>
+  <div class="formula-grid">
+    <div class="formula">
+      <div class="flabel">Task vector</div>
+      <code>τ = θ_ft − θ_base</code>
+      <small>Разница между весами после FT и базой.</small>
+    </div>
+    <div class="formula">
+      <div class="flabel">Task arithmetic</div>
+      <code>θ = θ_base + Σ λᵢτᵢ</code>
+      <small>Складывать и вычитать навыки; можно взвешивать.</small>
+    </div>
+        <div class="formula">
+      <div class="flabel">SLERP</div>
+      <code>Интерполяция по дуге на сфере весов</code>
+      <small>Сохраняет норму весов; только для 2 модели.</small>
+    </div>
+  </div>
+  <div class="callout">
+    <b>Правило:</b> слияние — без градиентов, но не без eval. Проверяй все навыки и конфликты; для 2 моделей начни со SLERP.
+  </div>
+</section>
+<section id="tactics" class="panel">
+  <div class="sec-head">
+    <span class="kicker orange">Тактика</span>
+    <h2>Гиперпараметры и тактики обучения</h2>
+    <p class="sec-sub">Настраивай так, чтобы обучение сошлось и не переобучилось.</p>
+  </div>
+  <div class="grid-2">
+    <div class="subcard">
+      <h4>Основные ручки</h4>
+      <ul class="list">
+        <li><b>Learning rate:</b> 1e-7…1e-3; старт от end-of-pretraining LR × (0.1–1); для LoRA часто выше; warmup + decay.</li>
+        <li><b>Batch size:</b> больше — стабильнее, но ограничен памятью.</li>
+        <li><b>Gradient accumulation:</b> симулирует большой batch; effective batch = batch × accum × GPUs.</li>
+        <li><b>Epochs:</b> 1–2 для миллионов примеров, 4–10 для тысяч; early stopping по validation loss.</li>
+        <li><b>Prompt loss weight:</b> ≈10% для промпта при 100% для ответа; маскируй prompt-токены.</li>
+      </ul>
+    </div>
+    <div class="subcard">
+      <h4>Переобучение и фреймворки</h4>
+      <ul class="list rose">
+        <li>Val loss растёт, train падает → меньше epochs, LoRA-ранг/данные, регуляризация.</li>
+        <li>Фреймворки: LLaMA-Factory, Unsloth, PEFT, Axolotl, LitGPT, DeepSpeed.</li>
+        <li>Маленький тест 50–100 примеров перед полным прогоном.</li>
+      </ul>
+    </div>
+  </div>
+  <div class="stats">
+    <div class="stat"><div class="big">1e-7…1e-3</div><p>Диапазон learning rate для fine-tuning.</p></div>
+    <div class="stat"><div class="big">1–2 / 4–10</div><p>Эпохи: миллионы примеров / тысячи примеров.</p></div>
+    <div class="stat"><div class="big">≈10%</div><p>Prompt loss weight при 100% на ответ.</p></div>
+  </div>
+</section>
+<section id="eval" class="panel">
+  <div class="sec-head">
+    <span class="kicker blue">Eval и rollout</span>
+    <h2>Доказать выигрыш до выкатки</h2>
+    <p class="sec-sub">Выигрыш на своей задаче — единственный критерий. Нет регрессионного eval — не выкатывай.</p>
+  </div>
+  <div class="grid-2">
+    <div class="subcard">
+      <h4>Что измерять</h4>
+      <ul class="list">
+        <li>Holdout: task metric ↑ и регрессия на старых задачах не ↓.</li>
+        <li>Human review + AI judge: слепые парные сравнения base vs FT.</li>
+        <li>Online: canary / A/B, отказы, формат, длина, галлюцинации, latency, стоимость.</li>
+      </ul>
+    </div>
+    <div class="subcard">
+      <h4>Версионирование и мониторинг</h4>
+      <ul class="list violet">
+        <li>Версия = base + adapter + dataset + hyperparams + eval protocol.</li>
+        <li>Мониторить drift, жалобы, долю ошибок.</li>
+        <li>Base обновилась → переоценить / переобучить.</li>
+      </ul>
+    </div>
+  </div>
+  <div class="callout">
+    <b>Правило:</b> регрессионный eval на старых задачах и safety — обязателен перед любым выпуском.
+  </div>
+</section>
+<section id="distill" class="panel">
+  <div class="sec-head">
+    <span class="kicker blue">Дистилляция и масштаб</span>
+    <h2>Переносить поведение сильной модели в меньшую</h2>
+    <p class="sec-sub">Дешевле инференса, иногда маленькая FT-модель бьёт большую общую на узкой задаче.</p>
+  </div>
+  <div class="grid-2">
+    <div class="subcard">
+      <h4>Progression path</h4>
+      <ul class="list">
+        <li>Дешёвая модель → средняя → лучшая → frontier.</li>
+        <li>Замерять качество/цену, выбирать минимально достаточную.</li>
+      </ul>
+    </div>
+    <div class="subcard">
+      <h4>Distillation path</h4>
+      <ul class="list violet">
+        <li>Сильный teacher +.seed-набор → синтетические данные → фильтрация → student.</li>
+        <li>Риск: ошибки teacher копируются; проверяй качество синтетики.</li>
+      </ul>
+    </div>
+  </div>
+  <div class="callout blue">
+    <b>Связка:</b> RAG + маленькая FT-модель часто дешевле и лучше одной огромной. Считай стоимость инференса, а не только обучения.
+  </div>
+</section>
+<section id="checklist" class="panel">
+  <div class="sec-head">
+    <span class="kicker">Внедрение</span>
+    <h2>Чек-лист: fine-tuning «по правилам»</h2>
+    <p class="sec-sub">Пройди по пунктам перед запуском и при каждом существенном изменении модели, данных или шаблона.</p>
+  </div>
+  <ul class="checklist">
+    <li><b>Диагноз:</b> понятно, чего не хватает — знаний (RAG) или поведения (FT).</li>
+    <li><b>Eval и baseline:</b> holdout, golden set, метрика задачи, регрессия на старых навыках.</li>
+    <li><b>Данные:</b> 50–100 примеров для сигнала, качество > количества, нет дублей и PII.</li>
+    <li><b>Память:</b> посчитана для модели и метода (веса + градиенты + оптимизатор + активации).</li>
+    <li><b>Метод:</b> PEFT (LoRA/QLoRA) выбран по умолчанию; full FT обоснован.</li>
+    <li><b>Гиперпараметры:</b> LR, batch/accum, epochs, mask лосса заданы и обоснованы.</li>
+    <li><b>Формат:</b> модель загружена в том же формате, что и при обучении (BF16 ≠ FP16).</li>
+    <li><b>Выпуск:</b> merge для одной задачи, adapters для многих; регрессионный eval пройден.</li>
+    <li><b>Безопасность:</b> проверены bias, safety, guardrails после обучения.</li>
+    <li><b>Версии:</b> base + adapter + dataset + config зафиксированы в реестре.</li>
+    <li><b>Мониторинг:</b> drift, жалобы, latency, стоимость по версиям;</li>
+    <li><b>Обновление:</b> план переобучения при обновлении базовой модели.</li>
+  </ul>
+  <div class="callout rose" style="margin-top:12px">
+    <b>Последнее правило:</b> fine-tuning — это продукт, а не эксперимент. Если нужны факты — RAG; если нужен стабильный стиль и формат — FT; вместе они работают лучше, чем по отдельности.
+  </div>
+</section>
+<div class="footer"><b>Finetuning — сжатая шпаргалка.</b> Сжатый конспект раздела 7 «Finetuning»: когда дообучать, память и форматы, PEFT/LoRA/QLoRA, модель-мержинг, тактика обучения, eval и выпуск. RAG, prompting, experiment tracking и context budget — практики из смежных разделов.<br>
+  Файлы: <code>finetuning_cheatsheet.html</code> · <code>finetuning_architecture.svg</code> · <code>finetuning_architecture.drawio</code> · <code>finetuning_cheatsheet.md</code> · <code>finetuning_cheatsheet.pdf</code></div>

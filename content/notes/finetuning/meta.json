@@ -1,0 +1,142 @@
+{
+  "slug": "finetuning",
+  "title": "Finetuning: дообучаем модель под нашу задачу, когда промпта и RAG недостаточно",
+  "kicker": "Раздел 7 · Finetuning · сжатый конспект",
+  "lead": "Одна шпаргалка для повторения: когда fine-tuning оправдан, а когда нет; почему память — узкое место; как работают PEFT, LoRA и QLoRA; как сливать модели и выкатывать в прод. Схема → узлы → решение → память → форматы → методы → тактика → eval → чек-лист.",
+  "book": "AI Engineering",
+  "author": "Chip Huyen",
+  "chapter": 7,
+  "chapterTitle": "Finetuning",
+  "tags": [
+    "Когда FT",
+    "RAG vs FT",
+    "Память",
+    "FP16/BF16/INT4",
+    "PEFT",
+    "LoRA",
+    "QLoRA",
+    "Model merge",
+    "Гиперпараметры",
+    "Eval",
+    "Дистилляция",
+    "Чек-лист"
+  ],
+  "sections": [
+    {
+      "id": "rules",
+      "kicker": "TL;DR",
+      "title": "10 правил, которые нужно помнить"
+    },
+    {
+      "id": "arch",
+      "kicker": "Архитектура",
+      "title": "Схема: три плоскости fine-tuning + сквозные контуры"
+    },
+    {
+      "id": "nodes",
+      "kicker": "Узлы",
+      "title": "Что делает каждый узел, какие есть варианты и где риск"
+    },
+    {
+      "id": "when",
+      "kicker": "Решение",
+      "title": "Когда fine-tuning оправдан, а когда нет"
+    },
+    {
+      "id": "memory",
+      "kicker": "Память",
+      "title": "Почему обучение дороже инференса и где уходит GPU-память"
+    },
+    {
+      "id": "formats",
+      "kicker": "Форматы",
+      "title": "Числовые форматы и квантизация"
+    },
+    {
+      "id": "peft",
+      "kicker": "PEFT",
+      "title": "Parameter-efficient fine-tuning vs полное FT"
+    },
+    {
+      "id": "merge",
+      "kicker": "Model merging",
+      "title": "Слияние нескольких fine-tuned моделей в одну"
+    },
+    {
+      "id": "tactics",
+      "kicker": "Тактика",
+      "title": "Гиперпараметры и тактики обучения"
+    },
+    {
+      "id": "eval",
+      "kicker": "Eval и rollout",
+      "title": "Доказать выигрыш до выкатки"
+    },
+    {
+      "id": "distill",
+      "kicker": "Дистилляция и масштаб",
+      "title": "Переносить поведение сильной модели в меньшую"
+    },
+    {
+      "id": "checklist",
+      "kicker": "Внедрение",
+      "title": "Чек-лист: fine-tuning «по правилам»"
+    }
+  ],
+  "toc": [
+    {
+      "id": "rules",
+      "label": "10 правил"
+    },
+    {
+      "id": "arch",
+      "label": "Схема"
+    },
+    {
+      "id": "nodes",
+      "label": "Узлы"
+    },
+    {
+      "id": "when",
+      "label": "Когда FT"
+    },
+    {
+      "id": "memory",
+      "label": "Память"
+    },
+    {
+      "id": "formats",
+      "label": "Форматы"
+    },
+    {
+      "id": "peft",
+      "label": "PEFT"
+    },
+    {
+      "id": "lora",
+      "label": "LoRA / QLoRA"
+    },
+    {
+      "id": "merge",
+      "label": "Merge"
+    },
+    {
+      "id": "tactics",
+      "label": "Тактика"
+    },
+    {
+      "id": "eval",
+      "label": "Eval"
+    },
+    {
+      "id": "distill",
+      "label": "Дистилляция"
+    },
+    {
+      "id": "checklist",
+      "label": "Чек-лист"
+    }
+  ],
+  "readingTime": 23,
+  "updatedAt": "2026-12-24"
+}
