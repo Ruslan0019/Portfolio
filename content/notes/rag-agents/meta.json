@@ -1,0 +1,111 @@
+{
+  "slug": "rag-agents",
+  "title": "RAG и агенты: архитектура, узлы, варианты",
+  "kicker": "Раздел 6 · RAG и агенты · сжатый конспект",
+  "lead": "Как собрать RAG «по правилам», какие подходы выбрать на каждом узле и где ломаются агенты. Схема → карточки узлов → решения → агенты → память → оценка → чек-лист.",
+  "book": "AI Engineering",
+  "author": "Chip Huyen",
+  "chapter": 6,
+  "chapterTitle": "RAG и агенты",
+  "tags": [
+    "RAG",
+    "Retrieval: term / embedding / hybrid",
+    "Chunking",
+    "Agents",
+    "Memory",
+    "Evaluation",
+    "Guardrails"
+  ],
+  "sections": [
+    {
+      "id": "rules",
+      "kicker": "TL;DR",
+      "title": "10 правил, которые нужно помнить"
+    },
+    {
+      "id": "arch",
+      "kicker": "Архитектура",
+      "title": "Схема: offline-индексация → online-запрос"
+    },
+    {
+      "id": "nodes",
+      "kicker": "Узлы RAG",
+      "title": "Что делает каждый узел, какие есть варианты и где риск"
+    },
+    {
+      "id": "retrieval",
+      "kicker": "Retrieval",
+      "title": "Term-based vs embedding-based vs hybrid"
+    },
+    {
+      "id": "chunking",
+      "kicker": "Chunking",
+      "title": "Chunking: стратегии, размер, overlap"
+    },
+    {
+      "id": "agents",
+      "kicker": "Agents",
+      "title": "Агенты: среда, планирование, инструменты, рефлексия"
+    },
+    {
+      "id": "memory",
+      "kicker": "Memory",
+      "title": "Память: три механизма и управление контекстом"
+    },
+    {
+      "id": "agents-eval",
+      "kicker": "Agent evaluation",
+      "title": "Failure modes агентов и что измерять"
+    },
+    {
+      "id": "eval",
+      "kicker": "Evaluation",
+      "title": "Оценка RAG: метрики и контур обратной связи"
+    },
+    {
+      "id": "checklist",
+      "kicker": "Внедрение",
+      "title": "Чек-лист: RAG и агент «по правилам»"
+    }
+  ],
+  "toc": [
+    {
+      "id": "rules",
+      "label": "10 правил"
+    },
+    {
+      "id": "arch",
+      "label": "Схема"
+    },
+    {
+      "id": "nodes",
+      "label": "Узлы RAG"
+    },
+    {
+      "id": "retrieval",
+      "label": "Retrieval"
+    },
+    {
+      "id": "chunking",
+      "label": "Chunking"
+    },
+    {
+      "id": "agents",
+      "label": "Агенты"
+    },
+    {
+      "id": "memory",
+      "label": "Память"
+    },
+    {
+      "id": "eval",
+      "label": "Оценка"
+    },
+    {
+      "id": "checklist",
+      "label": "Чек-лист"
+    }
+  ],
+  "readingTime": 28,
+  "updatedAt": "2026-12-22"
+}

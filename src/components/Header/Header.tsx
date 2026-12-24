@@ -11,7 +11,12 @@ const NAV_ITEMS = [
   { href: "/wishes", label: "Wishes" },
   { href: "/chat", label: "AI Chat" },
   { href: "/ai-analytics", label: "Analytics" },
+  { href: "/notes", label: "Notes" },
 ] as const;
+
+// Longer nav items are only shown on wide screens so the header stays compact.
+const isLongNavItem = (href: string) =>
+  href === "/ai-analytics" || href === "/notes";
 
 function BurgerIcon({ open }: { open: boolean }) {
   return (
@@ -87,7 +92,7 @@ export default function Header() {
                 href={item.href}
                 title={item.label}
                 className={`${
-                  item.href === "/ai-analytics" ? "hidden md:inline " : ""
+                  isLongNavItem(item.href) ? "hidden lg:inline " : ""
                 }whitespace-nowrap text-muted transition-colors hover:text-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent`}
               >
                 {item.label}

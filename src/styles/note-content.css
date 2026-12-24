@@ -1,0 +1,1113 @@
+/*
+ * Note reader page (/notes/<slug>): the cheatsheet structure from the source
+ * HTML (hero → sticky TOC → sections → note footer div) rendered in the site's
+ * dark theme (ink #121715 / surface #19211E / surfaceRaised #202B27 /
+ * line #2E3A35 / muted #99A8A2 / text #F5F5F0 / accent #9FD8B8).
+ *
+ * Every rule is scoped under .note-page so it never leaks into the rest of
+ * the site. Semantic accents from the cheatsheets (offline teal / online
+ * orange / cross violet / blue / rose) are kept as muted dark-tone variants.
+ */
+
+/* Site display font (same MAZIUS-Italic file) minus arrow glyphs: MAZIUS has
+   blank placeholders for arrows, so fall back to Avenir-Regular for them. */
+@font-face {
+  font-family: "Note-Display";
+  src: url("../fonts/MAZIUS-Italic.otf") format("opentype");
+  font-weight: 400;
+  font-style: italic;
+  font-display: swap;
+  unicode-range: U+0000-218F, U+2194-10FFFF;
+}
+
+.note-page {
+  --np-paper: #19211e;
+  --np-paper-raised: #202b27;
+  --np-ink: #f5f5f0;
+  --np-body: #c8d2cd;
+  --np-muted: #99a8a2;
+  --np-line: #2e3a35;
+  --np-accent: #9fd8b8;
+  --np-accent-soft: rgba(159, 216, 184, 0.1);
+  --np-accent-line: rgba(159, 216, 184, 0.35);
+  --np-on: #e8a27a;
+  --np-on-soft: rgba(232, 162, 122, 0.1);
+  --np-on-line: rgba(232, 162, 122, 0.35);
+  --np-violet: #b388ff;
+  --np-violet-soft: rgba(179, 136, 255, 0.1);
+  --np-violet-line: rgba(179, 136, 255, 0.35);
+  --np-blue: #7fb0ea;
+  --np-blue-soft: rgba(127, 176, 234, 0.1);
+  --np-blue-line: rgba(127, 176, 234, 0.35);
+  --np-rose: #e08aa0;
+  --np-rose-soft: rgba(224, 138, 160, 0.1);
+  --np-rose-line: rgba(224, 138, 160, 0.35);
+  --np-code: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas,
+    "Liberation Mono", monospace;
+  --np-sans: "Avenir-Regular", ui-sans-serif, system-ui, -apple-system,
+    "Segoe UI", Roboto, Arial, sans-serif;
+  --np-display: "Note-Display", "Avenir-Regular", Georgia, serif;
+
+  max-width: 1520px;
+  margin: 0 auto;
+  padding: 22px 26px 56px;
+  font-family: var(--np-sans);
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--np-ink);
+  background: transparent;
+}
+
+.note-page,
+.note-page *,
+.note-page *::before,
+.note-page *::after {
+  box-sizing: border-box;
+}
+
+.note-page a {
+  color: inherit;
+}
+
+.note-page code {
+  font-family: var(--np-code);
+}
+
+.note-page p {
+  margin: 0 0 9px;
+}
+
+.note-page h1,
+.note-page h2,
+.note-page h3,
+.note-page h4 {
+  margin: 0;
+  font-family: var(--np-display);
+  font-style: italic;
+  font-weight: 400;
+  color: var(--np-ink);
+}
+
+.note-page b,
+.note-page strong {
+  color: var(--np-ink);
+}
+
+.note-page small {
+  font-size: 0.85em;
+}
+
+/* ===== HERO ===== */
+.note-page .hero {
+  position: relative;
+  overflow: hidden;
+  border-radius: 22px;
+  padding: 30px 34px 27px;
+  color: #fff;
+  border: 1px solid var(--np-line);
+  background: linear-gradient(135deg, #0b1512 0%, #12231d 55%, #2a1d12 100%);
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.35);
+}
+.note-page .hero::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.55;
+  background-image: linear-gradient(
+      rgba(255, 255, 255, 0.045) 1px,
+      transparent 1px
+    ),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.045) 1px, transparent 1px);
+  background-size: 34px 34px;
+  mask-image: linear-gradient(90deg, #000 0, transparent 72%);
+  -webkit-mask-image: linear-gradient(90deg, #000 0, transparent 72%);
+}
+.note-page .hero::after {
+  content: "";
+  position: absolute;
+  right: -130px;
+  bottom: -260px;
+  width: 620px;
+  height: 620px;
+  border-radius: 50%;
+  pointer-events: none;
+  background: radial-gradient(
+      circle at 35% 35%,
+      rgba(159, 216, 184, 0.26),
+      transparent 58%
+    ),
+    radial-gradient(
+      circle at 65% 62%,
+      rgba(232, 162, 122, 0.22),
+      transparent 52%
+    );
+}
+.note-page .hero > * {
+  position: relative;
+  z-index: 1;
+}
+.note-page .eyebrow {
+  font-family: var(--np-code);
+  font-size: 11.5px;
+  font-weight: 800;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  color: var(--np-accent);
+}
+.note-page .hero h1 {
+  margin: 10px 0 10px;
+  max-width: 1080px;
+  font-size: clamp(28px, 3.1vw, 43px);
+  line-height: 1.08;
+  letter-spacing: -0.8px;
+}
+.note-page .lead {
+  margin: 0;
+  max-width: 960px;
+  color: #d5e0ea;
+  font-size: 15.5px;
+  line-height: 1.55;
+}
+.note-page .hero-meta {
+  display: flex;
+  gap: 7px;
+  flex-wrap: wrap;
+  margin-top: 17px;
+}
+.note-page .hero-meta span {
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(255, 255, 255, 0.08);
+  font-size: 11.5px;
+  font-weight: 650;
+  letter-spacing: 0.02em;
+  color: #e6f1f5;
+}
+
+/* ===== TOC (sticky horizontal under the site header) ===== */
+.note-page .toc {
+  position: sticky;
+  top: 64px;
+  z-index: 40;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 12px;
+  padding: 7px 9px;
+  background: rgba(25, 33, 30, 0.92);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  border: 1px solid var(--np-line);
+  border-radius: 14px;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.25);
+}
+.note-page .toc a {
+  padding: 5px 9px;
+  border-radius: 8px;
+  text-decoration: none;
+  font-size: 12.3px;
+  font-weight: 650;
+  color: var(--np-muted);
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+.note-page .toc a:hover {
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--np-ink);
+}
+
+/* ===== SECTIONS ===== */
+.note-page section {
+  scroll-margin-top: 132px;
+  margin-top: 18px;
+}
+.note-page .panel {
+  background: var(--np-paper);
+  border: 1px solid var(--np-line);
+  border-radius: 18px;
+  padding: 20px 22px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.22);
+}
+.note-page .sec-head {
+  margin-bottom: 13px;
+}
+.note-page .kicker {
+  display: inline-flex;
+  align-items: center;
+  margin-bottom: 7px;
+  padding: 3px 8px;
+  border-radius: 6px;
+  border: 1px solid var(--np-accent-line);
+  background: var(--np-accent-soft);
+  color: var(--np-accent);
+  font-family: var(--np-code);
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
+}
+.note-page .kicker.orange {
+  background: var(--np-on-soft);
+  border-color: var(--np-on-line);
+  color: var(--np-on);
+}
+.note-page .kicker.violet {
+  background: var(--np-violet-soft);
+  border-color: var(--np-violet-line);
+  color: var(--np-violet);
+}
+.note-page .kicker.blue {
+  background: var(--np-blue-soft);
+  border-color: var(--np-blue-line);
+  color: var(--np-blue);
+}
+.note-page .kicker.rose {
+  background: var(--np-rose-soft);
+  border-color: var(--np-rose-line);
+  color: var(--np-rose);
+}
+.note-page .sec-head h2 {
+  margin: 0;
+  font-size: 23px;
+  line-height: 1.2;
+  letter-spacing: -0.35px;
+}
+.note-page .sec-sub {
+  margin: 5px 0 0;
+  color: var(--np-muted);
+  font-size: 13px;
+  line-height: 1.45;
+  max-width: 1120px;
+}
+.note-page h3.block-title {
+  margin: 18px 0 8px;
+  font-size: 15.5px;
+  line-height: 1.3;
+  letter-spacing: -0.15px;
+  color: var(--np-ink);
+}
+.note-page .muted {
+  color: var(--np-muted);
+}
+.note-page .small {
+  font-size: 12px;
+  line-height: 1.45;
+}
+.note-page .big {
+  font-size: 1.1em;
+  font-weight: 700;
+}
+
+/* ===== RULES ===== */
+.note-page .rules {
+  list-style: none;
+  counter-reset: rule;
+  column-count: 2;
+  column-gap: 28px;
+  margin: 0;
+  padding: 0;
+}
+.note-page .rules li {
+  break-inside: avoid;
+  counter-increment: rule;
+  position: relative;
+  margin: 0 0 9px;
+  padding-left: 35px;
+  font-size: 13px;
+  line-height: 1.46;
+  color: var(--np-body);
+}
+.note-page .rules li::before {
+  content: counter(rule);
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 8px;
+  border: 1px solid var(--np-accent-line);
+  background: var(--np-accent-soft);
+  color: var(--np-accent);
+  font-family: var(--np-code);
+  font-size: 11.3px;
+  font-weight: 800;
+}
+.note-page .rules li b {
+  color: var(--np-ink);
+}
+
+/* ===== DIAGRAM (inline SVG + figcaption) ===== */
+.note-page .diagram {
+  margin: 0;
+  padding: 8px;
+  border: 1px solid var(--np-line);
+  border-radius: 16px;
+  background: var(--np-paper-raised);
+  overflow-x: auto;
+}
+.note-page .diagram svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  min-width: 1120px;
+}
+.note-page .diagram figcaption {
+  margin: 7px 7px 2px;
+  color: var(--np-muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.note-page .diagram figcaption b {
+  color: #d8e0db;
+}
+
+/* ===== PLANE + NODE CARDS ===== */
+.note-page .plane-title {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 5px 11px;
+  margin: 18px 0 9px;
+  padding: 9px 12px;
+  border-radius: 11px;
+  border-left: 4px solid var(--np-accent);
+  background: var(--np-accent-soft);
+  color: var(--np-accent);
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: -0.1px;
+}
+.note-page .plane-title.online {
+  border-left-color: var(--np-on);
+  background: var(--np-on-soft);
+  color: var(--np-on);
+}
+.note-page .plane-title.cross {
+  border-left-color: var(--np-violet);
+  background: var(--np-violet-soft);
+  color: var(--np-violet);
+}
+.note-page .plane-title small {
+  font-family: var(--np-sans);
+  font-style: normal;
+  font-size: 12px;
+  font-weight: 500;
+  opacity: 0.86;
+}
+.note-page .node-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.note-page .node {
+  --accent: var(--np-accent);
+  --soft: var(--np-accent-soft);
+  --soft-line: var(--np-accent-line);
+  break-inside: avoid;
+  position: relative;
+  overflow: hidden;
+  padding: 13px 15px 13px 17px;
+  border: 1px solid var(--np-line);
+  border-left: 4px solid var(--accent);
+  border-radius: 14px;
+  background: linear-gradient(
+    180deg,
+    var(--np-paper) 0%,
+    var(--np-paper) 62%,
+    var(--soft) 100%
+  );
+}
+.note-page .node.online {
+  --accent: var(--np-on);
+  --soft: var(--np-on-soft);
+  --soft-line: var(--np-on-line);
+}
+.note-page .node.cross {
+  --accent: var(--np-violet);
+  --soft: var(--np-violet-soft);
+  --soft-line: var(--np-violet-line);
+}
+.note-page .node-top {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-bottom: 6px;
+}
+.note-page .node .num {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 27px;
+  height: 27px;
+  border-radius: 8px;
+  border: 1px solid var(--soft-line);
+  background: var(--soft);
+  color: var(--accent);
+  font-family: var(--np-code);
+  font-size: 12.5px;
+  font-weight: 800;
+}
+.note-page .node h4 {
+  margin: 0;
+  font-size: 15.4px;
+  line-height: 1.2;
+  letter-spacing: -0.2px;
+  color: var(--np-ink);
+}
+.note-page .badge {
+  margin-left: auto;
+  flex: none;
+  padding: 2px 7px;
+  border-radius: 999px;
+  border: 1px solid var(--soft-line);
+  background: var(--soft);
+  color: var(--accent);
+  font-family: var(--np-code);
+  font-size: 9.8px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.note-page .purpose {
+  margin: 0 0 7px;
+  color: var(--np-muted);
+  font-size: 12.7px;
+  line-height: 1.42;
+}
+.note-page .opts {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  color: var(--np-body);
+  font-size: 12.8px;
+  line-height: 1.43;
+}
+.note-page .opts li {
+  position: relative;
+  margin: 3px 0;
+  padding-left: 13px;
+}
+.note-page .opts li::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0.59em;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--accent);
+  opacity: 0.62;
+}
+.note-page .opts b {
+  color: var(--np-ink);
+  font-weight: 700;
+}
+.note-page .opts code,
+.note-page .inline-code {
+  font-family: var(--np-code);
+  font-size: 11.6px;
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--np-line);
+  color: var(--np-accent);
+}
+.note-page .rule {
+  margin: 10px 0 0;
+  padding: 7px 9px;
+  border-radius: 7px;
+  border-left: 3px solid var(--accent);
+  background: rgba(255, 255, 255, 0.04);
+  font-size: 12.2px;
+  line-height: 1.42;
+  color: var(--np-body);
+}
+.note-page .rule b {
+  color: var(--accent);
+}
+
+/* ===== GENERIC GRIDS / CARDS ===== */
+.note-page .subcard {
+  border: 1px solid var(--np-line);
+  border-radius: 14px;
+  padding: 14px 16px;
+  background: var(--np-paper);
+}
+.note-page .subcard h4 {
+  margin: 0 0 5px;
+  font-size: 14.4px;
+  line-height: 1.25;
+  letter-spacing: -0.15px;
+}
+.note-page .subcard p:last-child {
+  margin-bottom: 0;
+}
+.note-page .grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.note-page .grid-3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+.note-page .stack {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* ===== LISTS ===== */
+.note-page .list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 12.8px;
+  line-height: 1.47;
+  color: var(--np-body);
+}
+.note-page .list li {
+  position: relative;
+  margin: 4px 0;
+  padding-left: 14px;
+}
+.note-page .list li::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0.62em;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--np-accent);
+  opacity: 0.7;
+}
+.note-page .list.orange li::before {
+  background: var(--np-on);
+}
+.note-page .list.violet li::before {
+  background: var(--np-violet);
+}
+.note-page .list b {
+  color: var(--np-ink);
+}
+
+/* ===== TABLES ===== */
+.note-page .table-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--np-line);
+  border-radius: 12px;
+  background: var(--np-paper);
+}
+.note-page table.cmp {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.7px;
+  line-height: 1.45;
+  color: var(--np-body);
+}
+.note-page table.cmp th {
+  padding: 9px 11px;
+  background: var(--np-paper-raised);
+  color: var(--np-accent);
+  text-align: left;
+  font-family: var(--np-code);
+  font-size: 10.8px;
+  font-weight: 700;
+  letter-spacing: 0.065em;
+  text-transform: uppercase;
+  vertical-align: bottom;
+}
+.note-page table.cmp td {
+  padding: 9px 11px;
+  border-top: 1px solid var(--np-line);
+  vertical-align: top;
+}
+.note-page table.cmp tbody tr:nth-child(even) td {
+  background: rgba(255, 255, 255, 0.025);
+}
+.note-page table.cmp td:first-child {
+  color: var(--np-ink);
+  font-weight: 700;
+  min-width: 132px;
+}
+.note-page table.cmp td b {
+  color: var(--np-ink);
+}
+.note-page table.cmp .mono {
+  font-family: var(--np-code);
+  font-size: 11.3px;
+  color: #a9b6b1;
+  white-space: nowrap;
+}
+.note-page .table-note {
+  margin: 7px 2px 0;
+  color: var(--np-muted);
+  font-size: 11.9px;
+  line-height: 1.45;
+}
+
+/* ===== FORMULAS ===== */
+.note-page .formula-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 11px;
+  margin-top: 13px;
+}
+.note-page .formula {
+  border-radius: 14px;
+  padding: 12px 14px;
+  background: #101614;
+  border: 1px solid var(--np-line);
+  color: #e2e8f0;
+  overflow: hidden;
+}
+.note-page .formula .flabel {
+  margin-bottom: 6px;
+  color: #94a3b8;
+  font-family: var(--np-code);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
+}
+.note-page .formula code {
+  display: block;
+  color: #f8fafc;
+  font-size: 12.5px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  background: transparent;
+  border: none;
+  padding: 0;
+}
+.note-page .formula small {
+  display: block;
+  margin-top: 6px;
+  color: #94a3b8;
+  font-size: 11.4px;
+  line-height: 1.45;
+}
+.note-page .formula small b {
+  color: #cbd5e1;
+}
+
+/* ===== CALLOUTS / DECISIONS ===== */
+.note-page .callout {
+  margin-top: 12px;
+  padding: 11px 13px;
+  border: 1px solid rgba(245, 158, 11, 0.4);
+  border-left: 4px solid #f59e0b;
+  border-radius: 11px;
+  background: rgba(245, 158, 11, 0.1);
+  color: #f8e3c0;
+  font-size: 12.8px;
+  line-height: 1.5;
+}
+.note-page .callout b {
+  color: #fbbf24;
+}
+.note-page .callout.blue {
+  border-color: var(--np-blue-line);
+  border-left-color: #60a5fa;
+  background: var(--np-blue-soft);
+  color: #dbeafe;
+}
+.note-page .callout.blue b {
+  color: #93c5fd;
+}
+.note-page .callout.rose {
+  border-color: var(--np-rose-line);
+  border-left-color: #fb7185;
+  background: var(--np-rose-soft);
+  color: #ffe4e6;
+}
+.note-page .callout.rose b {
+  color: #fda4af;
+}
+.note-page .decision-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 12.7px;
+  line-height: 1.43;
+}
+.note-page .decision-grid li {
+  padding: 8px 10px;
+  border: 1px solid var(--np-line);
+  border-radius: 10px;
+  background: var(--np-paper-raised);
+  color: var(--np-body);
+}
+.note-page .decision-grid b {
+  color: var(--np-ink);
+}
+.note-page .decision-grid .arrow {
+  color: var(--np-accent);
+  font-weight: 800;
+  padding: 0 2px;
+}
+
+/* ===== ALGO + TOOLS + STATS ===== */
+.note-page .algo-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 10px;
+}
+.note-page .algo {
+  border: 1px solid var(--np-line);
+  border-radius: 12px;
+  padding: 10px 12px;
+  background: var(--np-paper);
+  break-inside: avoid;
+}
+.note-page .algo .aname {
+  display: block;
+  margin-bottom: 3px;
+  color: var(--np-ink);
+  font-size: 12.8px;
+  font-weight: 750;
+}
+.note-page .algo .adesc {
+  display: block;
+  color: var(--np-body);
+  font-size: 12px;
+  line-height: 1.43;
+}
+.note-page .algo .atrade {
+  display: block;
+  margin-top: 4px;
+  color: var(--np-muted);
+  font-size: 11.5px;
+  line-height: 1.4;
+}
+.note-page .tool-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 10px;
+}
+.note-page .tool-card {
+  border: 1px solid var(--np-line);
+  border-top: 4px solid var(--np-accent);
+  border-radius: 13px;
+  padding: 13px 14px;
+  background: var(--np-paper);
+  break-inside: avoid;
+}
+.note-page .tool-card.cap {
+  border-top-color: var(--np-blue);
+}
+.note-page .tool-card.write {
+  border-top-color: var(--np-rose);
+}
+.note-page .tool-card h4 {
+  margin: 0 0 3px;
+  font-size: 14.2px;
+}
+.note-page .tool-card .tool-sub {
+  margin: 0 0 7px;
+  color: var(--np-muted);
+  font-size: 12px;
+  line-height: 1.4;
+}
+.note-page .tool-card ul {
+  list-style: disc;
+  margin: 0;
+  padding-left: 17px;
+  color: var(--np-body);
+  font-size: 12.5px;
+  line-height: 1.46;
+}
+.note-page .tool-card .risk {
+  margin: 9px 0 0;
+  padding: 6px 8px;
+  border: 1px solid var(--np-on-line);
+  border-radius: 8px;
+  background: var(--np-on-soft);
+  color: #f2c7a8;
+  font-size: 11.7px;
+  line-height: 1.42;
+}
+.note-page .tool-card.write .risk {
+  border-color: var(--np-rose-line);
+  background: var(--np-rose-soft);
+  color: #f3b7c4;
+}
+.note-page .stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 11px;
+  margin-top: 12px;
+}
+.note-page .stat {
+  border: 1px solid var(--np-line);
+  border-radius: 14px;
+  padding: 13px 15px;
+  background: var(--np-paper-raised);
+  color: var(--np-ink);
+  break-inside: avoid;
+}
+.note-page .stat .big {
+  font-family: var(--np-code);
+  font-size: 23px;
+  font-weight: 800;
+  line-height: 1.15;
+  color: var(--np-accent);
+  letter-spacing: -0.4px;
+}
+.note-page .stat:nth-child(2) .big {
+  color: var(--np-on);
+}
+.note-page .stat:nth-child(3) .big {
+  color: var(--np-violet);
+}
+.note-page .stat p {
+  margin: 5px 0 0;
+  color: var(--np-body);
+  font-size: 12.1px;
+  line-height: 1.42;
+}
+
+/* ===== AGENT LOOP ===== */
+.note-page .loop-wrap {
+  padding: 13px;
+  border: 1px solid var(--np-line);
+  border-radius: 16px;
+  background: var(--np-paper-raised);
+  overflow-x: auto;
+}
+.note-page .agent-loop {
+  display: flex;
+  align-items: stretch;
+  gap: 7px;
+  min-width: 1040px;
+}
+.note-page .loop-step {
+  flex: 1 1 0;
+  min-width: 132px;
+  padding: 10px 11px;
+  border: 1px solid var(--np-line);
+  border-top: 3px solid #64748b;
+  border-radius: 12px;
+  background: var(--np-paper);
+}
+.note-page .loop-step.planner {
+  border-top-color: var(--np-accent);
+}
+.note-page .loop-step.validator {
+  border-top-color: var(--np-violet);
+}
+.note-page .loop-step.executor {
+  border-top-color: var(--np-on);
+}
+.note-page .loop-step.observe {
+  border-top-color: var(--np-blue);
+}
+.note-page .loop-step.reflect {
+  border-top-color: #fb7185;
+}
+.note-page .loop-step .step-num {
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  margin-bottom: 6px;
+  border-radius: 7px;
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--np-ink);
+  font-family: var(--np-code);
+  font-size: 11px;
+  font-weight: 800;
+}
+.note-page .loop-step b {
+  display: block;
+  margin-bottom: 2px;
+  font-size: 12.9px;
+  line-height: 1.25;
+}
+.note-page .loop-step small {
+  display: block;
+  color: var(--np-muted);
+  font-size: 11.4px;
+  line-height: 1.38;
+}
+.note-page .loop-arrow {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 12px;
+  color: #94a3b8;
+  font-size: 18px;
+  font-weight: 900;
+}
+.note-page .loop-note {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 10px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px dashed #475569;
+  font-size: 12.3px;
+  line-height: 1.4;
+  color: var(--np-body);
+}
+.note-page .loop-note span {
+  padding: 4px 9px;
+  border: 1px solid var(--np-line);
+  border-radius: 999px;
+  background: var(--np-paper);
+}
+.note-page .loop-note b {
+  color: var(--np-ink);
+}
+
+/* ===== CHECKLIST ===== */
+.note-page .checklist {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 11px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.note-page .checklist li {
+  break-inside: avoid;
+  position: relative;
+  margin: 0;
+  padding: 7px 10px 7px 35px;
+  border: 1px solid var(--np-line);
+  border-radius: 10px;
+  background: var(--np-paper);
+  font-size: 12.6px;
+  line-height: 1.43;
+  color: var(--np-body);
+}
+.note-page .checklist li::before {
+  content: "☐";
+  position: absolute;
+  left: 11px;
+  top: 5px;
+  color: var(--np-accent);
+  font-size: 16px;
+  line-height: 1.2;
+  font-weight: 700;
+}
+.note-page .checklist b {
+  color: var(--np-ink);
+}
+
+/* ===== NOTE FOOTER (plain div at the end of content.html) ===== */
+.note-page .footer {
+  margin-top: 22px;
+  padding: 0 12px;
+  color: var(--np-muted);
+  font-size: 11.7px;
+  line-height: 1.55;
+  text-align: center;
+}
+.note-page .footer b {
+  color: #cbd5e1;
+}
+.note-page .footer code {
+  font-family: var(--np-code);
+  color: #cbd5e1;
+}
+
+/* ===== RESPONSIVE ===== */
+@media (max-width: 1120px) {
+  .note-page .node-grid,
+  .note-page .grid-2,
+  .note-page .tool-grid,
+  .note-page .algo-grid,
+  .note-page .formula-grid,
+  .note-page .stats,
+  .note-page .checklist,
+  .note-page .decision-grid {
+    grid-template-columns: 1fr;
+  }
+  .note-page .rules {
+    column-count: 1;
+  }
+  .note-page .stats {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 760px) {
+  .note-page {
+    padding: 12px 12px 40px;
+  }
+  .note-page .hero {
+    padding: 22px 20px 20px;
+    border-radius: 18px;
+  }
+  .note-page .lead {
+    font-size: 14px;
+  }
+  .note-page .panel {
+    padding: 15px 14px;
+    border-radius: 15px;
+  }
+  .note-page .sec-head h2 {
+    font-size: 20px;
+  }
+  .note-page .stats {
+    grid-template-columns: 1fr;
+  }
+  .note-page .toc {
+    position: static;
+  }
+  .note-page section {
+    scroll-margin-top: 76px;
+  }
+  .note-page .diagram {
+    padding: 4px;
+  }
+  .note-page .badge {
+    display: none;
+  }
+  .note-page .node {
+    padding: 12px 12px 12px 14px;
+  }
+}
+
+/* ===== PRINT ===== */
+@media print {
+  .note-page {
+    max-width: none;
+    padding: 0;
+  }
+  .note-page .toc {
+    display: none;
+  }
+  .note-page .panel,
+  .note-page .node,
+  .note-page .subcard,
+  .note-page .tool-card,
+  .note-page .stat,
+  .note-page .callout,
+  .note-page .decision-grid li,
+  .note-page .algo,
+  .note-page .loop-step,
+  .note-page .checklist li,
+  .note-page .rules li,
+  .note-page .formula {
+    break-inside: avoid;
+  }
+  .note-page .diagram {
+    overflow: visible;
+  }
+  .note-page .diagram svg {
+    min-width: 0;
+  }
+}

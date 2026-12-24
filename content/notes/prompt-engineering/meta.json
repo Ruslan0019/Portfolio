@@ -1,0 +1,111 @@
+{
+  "slug": "prompt-engineering",
+  "title": "Prompt Engineering: как разговаривать с моделью, чтобы получать нужное",
+  "kicker": "Раздел 5 · Prompt Engineering · сжатый конспект",
+  "lead": "Из чего состоит промпт, какие приёмы работают, как хранить и версионировать промпты, как их атакуют и защищают и как измерять результат. Схема → узлы → анатомия → приёмы → инструменты → атаки → защита → чек-лист.",
+  "book": "AI Engineering",
+  "author": "Chip Huyen",
+  "chapter": 5,
+  "chapterTitle": "Prompt Engineering",
+  "tags": [
+    "Prompt anatomy",
+    "System / User",
+    "Chat template",
+    "Context length",
+    "Few-shot",
+    "CoT",
+    "Structured output",
+    "Versioning",
+    "Jailbreak",
+    "Prompt injection",
+    "Eval",
+    "Guardrails"
+  ],
+  "sections": [
+    {
+      "id": "rules",
+      "kicker": "TL;DR",
+      "title": "10 правил, которые нужно помнить"
+    },
+    {
+      "id": "arch",
+      "kicker": "Архитектура",
+      "title": "Схема: проектирование промпта → запуск и итерации"
+    },
+    {
+      "id": "nodes",
+      "kicker": "Узлы",
+      "title": "Что делает каждый узел, какие есть варианты и где риск"
+    },
+    {
+      "id": "anatomy",
+      "kicker": "Анатомия промпта",
+      "title": "Из чего состоит промпт: части, system prompt, chat template"
+    },
+    {
+      "id": "techniques",
+      "kicker": "Приёмы",
+      "title": "Техники: что добавлять к промпту и чем платить"
+    },
+    {
+      "id": "tools",
+      "kicker": "Инструменты",
+      "title": "Инструменты и версионирование: от prompts.py до prompt catalog"
+    },
+    {
+      "id": "attacks",
+      "kicker": "Атаки",
+      "title": "Атаки на промпты: три класса угроз"
+    },
+    {
+      "id": "defense",
+      "kicker": "Защита",
+      "title": "Defensive prompt engineering: три уровня защиты"
+    },
+    {
+      "id": "checklist",
+      "kicker": "Внедрение",
+      "title": "Чек-лист: промпт «по правилам»"
+    }
+  ],
+  "toc": [
+    {
+      "id": "rules",
+      "label": "10 правил"
+    },
+    {
+      "id": "arch",
+      "label": "Схема"
+    },
+    {
+      "id": "nodes",
+      "label": "Узлы"
+    },
+    {
+      "id": "anatomy",
+      "label": "Анатомия"
+    },
+    {
+      "id": "techniques",
+      "label": "Приёмы"
+    },
+    {
+      "id": "tools",
+      "label": "Инструменты"
+    },
+    {
+      "id": "attacks",
+      "label": "Атаки"
+    },
+    {
+      "id": "defense",
+      "label": "Защита"
+    },
+    {
+      "id": "checklist",
+      "label": "Чек-лист"
+    }
+  ],
+  "readingTime": 27,
+  "updatedAt": "2026-12-22"
+}

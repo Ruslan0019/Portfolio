@@ -1,0 +1,2931 @@
+<section id="rules" class="panel">
+  <div class="sec-head">
+    <span class="kicker">TL;DR</span>
+    <h2>10 правил, которые нужно помнить</h2>
+    <p class="sec-sub">
+      Если время есть только на одно — читай этот блок и схему ниже.
+    </p>
+  </div>
+  <ol class="rules">
+    <li>
+      <b>RAG — это не «векторная БД», а контур:</b> retrieval + generation. Цель
+      — собрать релевантный контекст под конкретный запрос, а не «залить всё в
+      модель».
+    </li>
+    <li>
+      <b>Два плейна раздельно:</b> offline-индексация (готовим и обновляем) и
+      online-запрос (ищем и отвечаем). Версионируй чанки, embeddings, промпты и
+      индекс.
+    </li>
+    <li>
+      <b>Production-дефолт — hybrid:</b> lexical (BM25 / Elasticsearch) для
+      точных слов, кодов и имён + dense (embeddings) для смысла. Fusion — RRF
+      или каскад.
+    </li>
+    <li>
+      <b>Dense-поиск:</b> одна и та же embedding-модель на индексации и запросе;
+      смена модели → reindex. Точный kNN — для малых коллекций, ANN — для
+      больших.
+    </li>
+    <li>
+      <b>Chunking — это дизайн:</b> структура → рекурсия → overlap. Размер ≤
+      лимитов embedding-модели и генератора. Меньше chunk — шире покрытие, но
+      фрагментарнее и дороже.
+    </li>
+    <li>
+      <b>Обогащай chunk и ранжируй заново:</b> заголовок, сущности, коды,
+      вопросы, 50–100 токенов situating-контекста; затем rerank и обрезка под
+      бюджет токенов.
+    </li>
+    <li>
+      <b>Сначала пойми запрос:</b> перепиши неоднозначный follow-up в
+      самостоятельный, определи intent и маршрут (RAG / SQL / web / отказ),
+      примени ACL-фильтр до поиска.
+    </li>
+    <li>
+      <b>Контекст — не свалка:</b> ключевое — ближе к началу/концу, source IDs и
+      цитаты обязательны; генератор отвечает только по контексту и умеет сказать
+      «недостаточно данных».
+    </li>
+    <li>
+      <b>Оценивай покомпонентно и end-to-end:</b> retrieval, embeddings, ANN,
+      финальный ответ. Golden set + AI judge + люди; метрики — не только
+      «нравится / не нравится».
+    </li>
+    <li>
+      <b>Агент = среда + действия.</b> RAG — частный случай, где retriever —
+      инструмент. Агент добавляет planning, tools, reflection и память — вместе
+      с compound mistakes, latency, стоимостью и security-рисками.
+    </li>
+  </ol>
+</section>
+<section id="arch">
+  <div class="sec-head">
+    <span class="kicker">Архитектура</span>
+    <h2>Схема: offline-индексация → online-запрос</h2>
+    <p class="sec-sub">
+      Номера узлов на схеме совпадают с карточками ниже. Пунктир «индекс» —
+      единственный мост между плейнами: качество offline-контура задаёт потолок
+      online-ответов.
+    </p>
+  </div>
+  <figure class="diagram">
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      viewBox="0 0 1560 988"
+      width="1560"
+      height="988"
+      role="img"
+      aria-labelledby="svgTitle svgDesc"
+    >
+      <title id="svgTitle">RAG: архитектура и варианты на каждом узле</title>
+      <desc id="svgDesc">
+        Двухконтурная схема RAG: offline-индексация (источники, парсинг,
+        chunking, обогащение, индексы, эксплуатация) и online-запрос (запрос,
+        понимание, retrieval, fusion и rerank, context builder, generator,
+        проверка). Внизу сквозные контуры: evaluation, memory, guardrails.
+      </desc>
+      <defs>
+        <marker
+          id="arrowTeal"
+          viewBox="0 0 10 10"
+          refX="8.5"
+          refY="5"
+          markerWidth="7"
+          markerHeight="7"
+          orient="auto-start-reverse"
+        >
+          <path d="M0,0 L10,5 L0,10 z" fill="#0f766e"></path>
+        </marker>
+        <marker
+          id="arrowOrange"
+          viewBox="0 0 10 10"
+          refX="8.5"
+          refY="5"
+          markerWidth="7"
+          markerHeight="7"
+          orient="auto-start-reverse"
+        >
+          <path d="M0,0 L10,5 L0,10 z" fill="#c2410c"></path>
+        </marker>
+        <filter id="shadow" x="-8%" y="-8%" width="116%" height="124%">
+          <feDropShadow
+            dx="0"
+            dy="3"
+            stdDeviation="4"
+            flood-color="#0f172a"
+            flood-opacity="0.08"
+          ></feDropShadow>
+        </filter>
+        <style>
+          text {
+            font-family:
+              "Segoe UI", "Inter", "Helvetica Neue", Arial, sans-serif;
+          }
+          .svg-title {
+            font-size: 28px;
+            font-weight: 800;
+            fill: #0f172a;
+            letter-spacing: -0.4px;
+          }
+          .svg-sub {
+            font-size: 13.5px;
+            fill: #64748b;
+          }
+          .chip-text {
+            font-size: 12px;
+            font-weight: 700;
+            fill: #fff;
+            letter-spacing: 0.2px;
+          }
+          .lane-label {
+            font-size: 12.5px;
+            font-weight: 800;
+            letter-spacing: 1.25px;
+          }
+          .lane-sub {
+            font-size: 12px;
+            font-weight: 500;
+          }
+          .card-title {
+            font-size: 14.2px;
+            font-weight: 750;
+          }
+          .num {
+            font-size: 12px;
+            font-weight: 800;
+          }
+          .opt {
+            font-size: 12px;
+            font-weight: 500;
+          }
+          .foot {
+            font-size: 10.1px;
+            font-weight: 600;
+          }
+          .cross-title {
+            font-size: 14.8px;
+            font-weight: 750;
+          }
+          .cross-opt {
+            font-size: 12.1px;
+            font-weight: 500;
+          }
+          .small-label {
+            font-size: 11px;
+            font-weight: 800;
+            letter-spacing: 1.3px;
+            fill: #64748b;
+          }
+          .pill-text {
+            font-size: 11.5px;
+            font-weight: 700;
+            fill: #0f766e;
+          }
+        </style>
+      </defs>
+      <rect x="0" y="0" width="1560" height="988" fill="#ffffff"></rect>
+      <text x="44" y="38" class="svg-title">
+        RAG: архитектура и варианты на каждом узле
+      </text>
+      <text x="44" y="62" class="svg-sub">
+        Offline-индексация → online-запрос. Номера узлов совпадают с карточками
+        в шпаргалке.
+      </text>
+      <g>
+        <rect
+          x="1294"
+          y="26"
+          width="218"
+          height="30"
+          rx="15"
+          fill="#0f172a"
+        ></rect>
+        <text x="1403" y="46" text-anchor="middle" class="chip-text">
+          Chapter 6 · RAG &amp; Agents
+        </text>
+      </g>
+
+      <rect
+        x="30"
+        y="82"
+        width="1500"
+        height="288"
+        rx="20"
+        fill="#f0fdfa"
+        stroke="#99f6e4"
+        stroke-width="1.4"
+      ></rect>
+      <text x="54" y="110" class="lane-label" fill="#0f766e">
+        OFFLINE · INDEXING PLANE
+      </text>
+      <text x="322" y="110" class="lane-sub" fill="#4f8f86">
+        строится заранее и обновляется
+      </text>
+      <rect
+        x="30"
+        y="430"
+        width="1500"
+        height="324"
+        rx="20"
+        fill="#fff7ed"
+        stroke="#fed7aa"
+        stroke-width="1.4"
+      ></rect>
+      <text x="54" y="458" class="lane-label" fill="#c2410c">
+        ONLINE · QUERY PLANE
+      </text>
+      <text x="268" y="458" class="lane-sub" fill="#a16207">
+        срабатывает на каждый запрос
+      </text>
+      <g filter="url(#shadow)">
+        <rect
+          x="44.0"
+          y="130"
+          width="222"
+          height="212"
+          rx="14"
+          fill="#ffffff"
+          stroke="#b9e7df"
+          stroke-width="1.2"
+        ></rect>
+        <rect
+          x="44.0"
+          y="130"
+          width="4.5"
+          height="212"
+          rx="2.2"
+          fill="#0f766e"
+          opacity="0.9"
+        ></rect>
+        <rect
+          x="59.0"
+          y="143"
+          width="25"
+          height="25"
+          rx="8"
+          fill="#ccfbf1"
+        ></rect>
+        <text
+          x="71.5"
+          y="160.5"
+          text-anchor="middle"
+          class="num"
+          fill="#0f766e"
+        >
+          1
+        </text>
+        <text x="92.0" y="160.5" class="card-title" fill="#134e4a">
+          Источники
+        </text>
+        <text x="59.0" y="186.0" class="opt" fill="#1f3d3a">
+          • Docs, Q&amp;A, wiki, код
+        </text>
+        <text x="59.0" y="203.1" class="opt" fill="#1f3d3a">
+          • Email, Slack, тикеты
+        </text>
+        <text x="59.0" y="220.2" class="opt" fill="#1f3d3a">
+          • Таблицы, БД, веб
+        </text>
+        <text x="59.0" y="237.3" class="opt" fill="#1f3d3a">
+          • Фото, аудио, видео
+        </text>
+        <text x="59.0" y="254.4" class="opt" fill="#1f3d3a">
+          • Метаданные: дата, ACL
+        </text>
+        <line
+          x1="59.0"
+          y1="303"
+          x2="251.0"
+          y2="303"
+          stroke="#b9e7df"
+          stroke-width="1"
+          stroke-dasharray="3 4"
+        ></line>
+        <text x="59.0" y="327" class="foot" fill="#0f766e">
+          Freshness + ACL с самого начала
+        </text>
+      </g>
+      <line
+        x1="270.0"
+        y1="236.0"
+        x2="289.0"
+        y2="236.0"
+        stroke="#0f766e"
+        stroke-width="2"
+        marker-end="url(#arrowTeal)"
+        opacity="0.85"
+      ></line>
+      <g filter="url(#shadow)">
+        <rect
+          x="294.0"
+          y="130"
+          width="222"
+          height="212"
+          rx="14"
+          fill="#ffffff"
+          stroke="#b9e7df"
+          stroke-width="1.2"
+        ></rect>
+        <rect
+          x="294.0"
+          y="130"
+          width="4.5"
+          height="212"
+          rx="2.2"
+          fill="#0f766e"
+          opacity="0.9"
+        ></rect>
+        <rect
+          x="309.0"
+          y="143"
+          width="25"
+          height="25"
+          rx="8"
+          fill="#ccfbf1"
+        ></rect>
+        <text
+          x="321.5"
+          y="160.5"
+          text-anchor="middle"
+          class="num"
+          fill="#0f766e"
+        >
+          2
+        </text>
+        <text x="342.0" y="160.5" class="card-title" fill="#134e4a">
+          Ingestion + парсинг
+        </text>
+        <text x="309.0" y="186.0" class="opt" fill="#1f3d3a">
+          • PDF/HTML, OCR, ASR
+        </text>
+        <text x="309.0" y="203.1" class="opt" fill="#1f3d3a">
+          • Таблицы, код, метаданные
+        </text>
+        <text x="309.0" y="220.2" class="opt" fill="#1f3d3a">
+          • Чистка, дедуп, язык
+        </text>
+        <text x="309.0" y="237.3" class="opt" fill="#1f3d3a">
+          • ACL, PII, версия источника
+        </text>
+        <text x="309.0" y="254.4" class="opt" fill="#1f3d3a">
+          • Сохранить структуру
+        </text>
+        <line
+          x1="309.0"
+          y1="303"
+          x2="501.0"
+          y2="303"
+          stroke="#b9e7df"
+          stroke-width="1"
+          stroke-dasharray="3 4"
+        ></line>
+        <text x="309.0" y="327" class="foot" fill="#0f766e">
+          Не терять заголовки и таблицы
+        </text>
+      </g>
+      <line
+        x1="520.0"
+        y1="236.0"
+        x2="539.0"
+        y2="236.0"
+        stroke="#0f766e"
+        stroke-width="2"
+        marker-end="url(#arrowTeal)"
+        opacity="0.85"
+      ></line>
+      <g filter="url(#shadow)">
+        <rect
+          x="544.0"
+          y="130"
+          width="222"
+          height="212"
+          rx="14"
+          fill="#ffffff"
+          stroke="#b9e7df"
+          stroke-width="1.2"
+        ></rect>
+        <rect
+          x="544.0"
+          y="130"
+          width="4.5"
+          height="212"
+          rx="2.2"
+          fill="#0f766e"
+          opacity="0.9"
+        ></rect>
+        <rect
+          x="559.0"
+          y="143"
+          width="25"
+          height="25"
+          rx="8"
+          fill="#ccfbf1"
+        ></rect>
+        <text
+          x="571.5"
+          y="160.5"
+          text-anchor="middle"
+          class="num"
+          fill="#0f766e"
+        >
+          3
+        </text>
+        <text x="592.0" y="160.5" class="card-title" fill="#134e4a">
+          Chunking
+        </text>
+        <text x="559.0" y="186.0" class="opt" fill="#1f3d3a">
+          • Fixed: символы / слова
+        </text>
+        <text x="559.0" y="203.1" class="opt" fill="#1f3d3a">
+          • Recursive: раздел → абзац
+        </text>
+        <text x="559.0" y="220.2" class="opt" fill="#1f3d3a">
+          • Q&amp;A, код, транскрипты
+        </text>
+        <text x="559.0" y="237.3" class="opt" fill="#1f3d3a">
+          • Semantic (по смыслу)
+        </text>
+        <text x="559.0" y="254.4" class="opt" fill="#1f3d3a">
+          • Размер + overlap
+        </text>
+        <text x="559.0" y="271.5" class="opt" fill="#1f3d3a">
+          • Токенайзер модели
+        </text>
+        <line
+          x1="559.0"
+          y1="303"
+          x2="751.0"
+          y2="303"
+          stroke="#b9e7df"
+          stroke-width="1"
+          stroke-dasharray="3 4"
+        ></line>
+        <text x="559.0" y="327" class="foot" fill="#0f766e">
+          Chunk ≤ лимиты embedding / LLM
+        </text>
+      </g>
+      <line
+        x1="770.0"
+        y1="236.0"
+        x2="789.0"
+        y2="236.0"
+        stroke="#0f766e"
+        stroke-width="2"
+        marker-end="url(#arrowTeal)"
+        opacity="0.85"
+      ></line>
+      <g filter="url(#shadow)">
+        <rect
+          x="794.0"
+          y="130"
+          width="222"
+          height="212"
+          rx="14"
+          fill="#ffffff"
+          stroke="#b9e7df"
+          stroke-width="1.2"
+        ></rect>
+        <rect
+          x="794.0"
+          y="130"
+          width="4.5"
+          height="212"
+          rx="2.2"
+          fill="#0f766e"
+          opacity="0.9"
+        ></rect>
+        <rect
+          x="809.0"
+          y="143"
+          width="25"
+          height="25"
+          rx="8"
+          fill="#ccfbf1"
+        ></rect>
+        <text
+          x="821.5"
+          y="160.5"
+          text-anchor="middle"
+          class="num"
+          fill="#0f766e"
+        >
+          4
+        </text>
+        <text x="842.0" y="160.5" class="card-title" fill="#134e4a">
+          Обогащение
+        </text>
+        <text x="809.0" y="186.0" class="opt" fill="#1f3d3a">
+          • Metadata, tags, entities
+        </text>
+        <text x="809.0" y="203.1" class="opt" fill="#1f3d3a">
+          • Коды ошибок, ключевые слова
+        </text>
+        <text x="809.0" y="220.2" class="opt" fill="#1f3d3a">
+          • Вопросы, на которые
+        </text>
+        <text x="820.0" y="237.3" class="opt" fill="#64748b">
+          ↳ отвечает chunk
+        </text>
+        <text x="809.0" y="254.4" class="opt" fill="#1f3d3a">
+          • LLM-контекст 50–100 токенов
+        </text>
+        <text x="809.0" y="271.5" class="opt" fill="#1f3d3a">
+          • Заголовок / саммари родителя
+        </text>
+        <line
+          x1="809.0"
+          y1="303"
+          x2="1001.0"
+          y2="303"
+          stroke="#b9e7df"
+          stroke-width="1"
+          stroke-dasharray="3 4"
+        ></line>
+        <text x="809.0" y="327" class="foot" fill="#0f766e">
+          Chunk понятен вне документа
+        </text>
+      </g>
+      <line
+        x1="1020.0"
+        y1="236.0"
+        x2="1039.0"
+        y2="236.0"
+        stroke="#0f766e"
+        stroke-width="2"
+        marker-end="url(#arrowTeal)"
+        opacity="0.85"
+      ></line>
+      <g filter="url(#shadow)">
+        <rect
+          x="1044.0"
+          y="130"
+          width="222"
+          height="212"
+          rx="14"
+          fill="#ffffff"
+          stroke="#b9e7df"
+          stroke-width="1.2"
+        ></rect>
+        <rect
+          x="1044.0"
+          y="130"
+          width="4.5"
+          height="212"
+          rx="2.2"
+          fill="#0f766e"
+          opacity="0.9"
+        ></rect>
+        <rect
+          x="1059.0"
+          y="143"
+          width="25"
+          height="25"
+          rx="8"
+          fill="#ccfbf1"
+        ></rect>
+        <text
+          x="1071.5"
+          y="160.5"
+          text-anchor="middle"
+          class="num"
+          fill="#0f766e"
+        >
+          5
+        </text>
+        <text x="1092.0" y="160.5" class="card-title" fill="#134e4a">
+          Индексы + хранилище
+        </text>
+        <text x="1059.0" y="186.0" class="opt" fill="#1f3d3a">
+          • Lexical: inverted / BM25
+        </text>
+        <text x="1059.0" y="203.1" class="opt" fill="#1f3d3a">
+          • Dense: embeddings + ANN
+        </text>
+        <text x="1059.0" y="220.2" class="opt" fill="#1f3d3a">
+          • HNSW, IVF, PQ, LSH, Annoy
+        </text>
+        <text x="1059.0" y="237.3" class="opt" fill="#1f3d3a">
+          • CLIP / captions; SQL
+        </text>
+        <text x="1059.0" y="254.4" class="opt" fill="#1f3d3a">
+          • Text + meta + ACL + версии
+        </text>
+        <text x="1059.0" y="271.5" class="opt" fill="#1f3d3a">
+          • Vector DB: storage + search
+        </text>
+        <line
+          x1="1059.0"
+          y1="303"
+          x2="1251.0"
+          y2="303"
+          stroke="#b9e7df"
+          stroke-width="1"
+          stroke-dasharray="3 4"
+        ></line>
+        <text x="1059.0" y="327" class="foot" fill="#0f766e">
+          Одна embedding-модель: index/query
+        </text>
+      </g>
+      <line
+        x1="1270.0"
+        y1="236.0"
+        x2="1289.0"
+        y2="236.0"
+        stroke="#0f766e"
+        stroke-width="2"
+        marker-end="url(#arrowTeal)"
+        opacity="0.85"
+      ></line>
+      <g filter="url(#shadow)">
+        <rect
+          x="1294.0"
+          y="130"
+          width="222"
+          height="212"
+          rx="14"
+          fill="#ffffff"
+          stroke="#b9e7df"
+          stroke-width="1.2"
+        ></rect>
+        <rect
+          x="1294.0"
+          y="130"
+          width="4.5"
+          height="212"
+          rx="2.2"
+          fill="#0f766e"
+          opacity="0.9"
+        ></rect>
+        <rect
+          x="1309.0"
+          y="143"
+          width="25"
+          height="25"
+          rx="8"
+          fill="#ccfbf1"
+        ></rect>
+        <text
+          x="1321.5"
+          y="160.5"
+          text-anchor="middle"
+          class="num"
+          fill="#0f766e"
+        >
+          6
+        </text>
+        <text x="1342.0" y="160.5" class="card-title" fill="#134e4a">
+          Эксплуатация индекса
+        </text>
+        <text x="1309.0" y="186.0" class="opt" fill="#1f3d3a">
+          • Full rebuild / incremental
+        </text>
+        <text x="1309.0" y="203.1" class="opt" fill="#1f3d3a">
+          • Re-embed изменённых docs
+        </text>
+        <text x="1309.0" y="220.2" class="opt" fill="#1f3d3a">
+          • TTL, delete, ACL sync
+        </text>
+        <text x="1309.0" y="237.3" class="opt" fill="#1f3d3a">
+          • CDC / webhooks / cron
+        </text>
+        <text x="1309.0" y="254.4" class="opt" fill="#1f3d3a">
+          • Backup, canary, версии
+        </text>
+        <line
+          x1="1309.0"
+          y1="303"
+          x2="1501.0"
+          y2="303"
+          stroke="#b9e7df"
+          stroke-width="1"
+          stroke-dasharray="3 4"
+        ></line>
+        <text x="1309.0" y="327" class="foot" fill="#0f766e">
+          Sync ACL и delete при изменениях
+        </text>
+      </g>
+      <g filter="url(#shadow)">
+        <rect
+          x="41.0"
+          y="480"
+          width="194"
+          height="246"
+          rx="14"
+          fill="#ffffff"
+          stroke="#f3d2b5"
+          stroke-width="1.2"
+        ></rect>
+        <rect
+          x="41.0"
+          y="480"
+          width="4.5"
+          height="246"
+          rx="2.2"
+          fill="#c2410c"
+          opacity="0.9"
+        ></rect>
+        <rect
+          x="56.0"
+          y="493"
+          width="25"
+          height="25"
+          rx="8"
+          fill="#ffedd5"
+        ></rect>
+        <text
+          x="68.5"
+          y="510.5"
+          text-anchor="middle"
+          class="num"
+          fill="#c2410c"
+        >
+          7
+        </text>
+        <text x="89.0" y="510.5" class="card-title" fill="#7c2d12">Запрос</text>
+        <text x="56.0" y="536.0" class="opt" fill="#432818">
+          • Query + история чата
+        </text>
+        <text x="56.0" y="553.1" class="opt" fill="#432818">
+          • User / tenant / ACL
+        </text>
+        <text x="56.0" y="570.2" class="opt" fill="#432818">
+          • Дата, язык, фильтры
+        </text>
+        <text x="56.0" y="587.3" class="opt" fill="#432818">
+          • Обратная связь
+        </text>
+        <text x="56.0" y="604.4" class="opt" fill="#432818">
+          • Логи и трассировка
+        </text>
+        <line
+          x1="56.0"
+          y1="687"
+          x2="220.0"
+          y2="687"
+          stroke="#f3d2b5"
+          stroke-width="1"
+          stroke-dasharray="3 4"
+        ></line>
+        <text x="56.0" y="711" class="foot" fill="#c2410c">
+          Логи: запрос, фильтры, контекст
+        </text>
+      </g>
+      <line
+        x1="238.0"
+        y1="603.0"
+        x2="251.0"
+        y2="603.0"
+        stroke="#c2410c"
+        stroke-width="2"
+        marker-end="url(#arrowOrange)"
+        opacity="0.9"
+      ></line>
+      <g filter="url(#shadow)">
+        <rect
+          x="255.0"
+          y="480"
+          width="194"
+          height="246"
+          rx="14"
+          fill="#ffffff"
+          stroke="#f3d2b5"
+          stroke-width="1.2"
+        ></rect>
+        <rect
+          x="255.0"
+          y="480"
+          width="4.5"
+          height="246"
+          rx="2.2"
+          fill="#c2410c"
+          opacity="0.9"
+        ></rect>
+        <rect
+          x="270.0"
+          y="493"
+          width="25"
+          height="25"
+          rx="8"
+          fill="#ffedd5"
+        ></rect>
+        <text
+          x="282.5"
+          y="510.5"
+          text-anchor="middle"
+          class="num"
+          fill="#c2410c"
+        >
+          8
+        </text>
+        <text x="303.0" y="510.5" class="card-title" fill="#7c2d12">
+          Понимание запроса
+        </text>
+        <text x="270.0" y="536.0" class="opt" fill="#432818">
+          • Rewrite to standalone
+        </text>
+        <text x="270.0" y="553.1" class="opt" fill="#432818">
+          • Нормализация / expand
+        </text>
+        <text x="270.0" y="570.2" class="opt" fill="#432818">
+          • Route: RAG / SQL / web
+        </text>
+        <text x="270.0" y="587.3" class="opt" fill="#432818">
+          • Intent; IRRELEVANT
+        </text>
+        <text x="270.0" y="604.4" class="opt" fill="#432818">
+          • Декомпозиция запроса
+        </text>
+        <line
+          x1="270.0"
+          y1="687"
+          x2="434.0"
+          y2="687"
+          stroke="#f3d2b5"
+          stroke-width="1"
+          stroke-dasharray="3 4"
+        ></line>
+        <text x="270.0" y="711" class="foot" fill="#c2410c">
+          Неоднозначное → переписать
+        </text>
+      </g>
+      <line
+        x1="452.0"
+        y1="603.0"
+        x2="465.0"
+        y2="603.0"
+        stroke="#c2410c"
+        stroke-width="2"
+        marker-end="url(#arrowOrange)"
+        opacity="0.9"
+      ></line>
+      <g filter="url(#shadow)">
+        <rect
+          x="469.0"
+          y="480"
+          width="194"
+          height="246"
+          rx="14"
+          fill="#ffffff"
+          stroke="#f3d2b5"
+          stroke-width="1.2"
+        ></rect>
+        <rect
+          x="469.0"
+          y="480"
+          width="4.5"
+          height="246"
+          rx="2.2"
+          fill="#c2410c"
+          opacity="0.9"
+        ></rect>
+        <rect
+          x="484.0"
+          y="493"
+          width="25"
+          height="25"
+          rx="8"
+          fill="#ffedd5"
+        ></rect>
+        <text
+          x="496.5"
+          y="510.5"
+          text-anchor="middle"
+          class="num"
+          fill="#c2410c"
+        >
+          9
+        </text>
+        <text x="517.0" y="510.5" class="card-title" fill="#7c2d12">
+          Retrieval
+        </text>
+        <text x="484.0" y="536.0" class="opt" fill="#432818">
+          • Lexical: BM25 / ES
+        </text>
+        <text x="484.0" y="553.1" class="opt" fill="#432818">
+          • Dense: embeddings, top-k
+        </text>
+        <text x="484.0" y="570.2" class="opt" fill="#432818">
+          • Hybrid: каскад / RRF
+        </text>
+        <text x="484.0" y="587.3" class="opt" fill="#432818">
+          • Pre-filter: ACL, дата
+        </text>
+        <text x="484.0" y="604.4" class="opt" fill="#432818">
+          • SQL executor; CLIP
+        </text>
+        <line
+          x1="484.0"
+          y1="687"
+          x2="648.0"
+          y2="687"
+          stroke="#f3d2b5"
+          stroke-width="1"
+          stroke-dasharray="3 4"
+        ></line>
+        <text x="484.0" y="711" class="foot" fill="#c2410c">
+          Recall важнее на 1-м этапе
+        </text>
+      </g>
+      <line
+        x1="666.0"
+        y1="603.0"
+        x2="679.0"
+        y2="603.0"
+        stroke="#c2410c"
+        stroke-width="2"
+        marker-end="url(#arrowOrange)"
+        opacity="0.9"
+      ></line>
+      <g filter="url(#shadow)">
+        <rect
+          x="683.0"
+          y="480"
+          width="194"
+          height="246"
+          rx="14"
+          fill="#ffffff"
+          stroke="#f3d2b5"
+          stroke-width="1.2"
+        ></rect>
+        <rect
+          x="683.0"
+          y="480"
+          width="4.5"
+          height="246"
+          rx="2.2"
+          fill="#c2410c"
+          opacity="0.9"
+        ></rect>
+        <rect
+          x="698.0"
+          y="493"
+          width="25"
+          height="25"
+          rx="8"
+          fill="#ffedd5"
+        ></rect>
+        <text
+          x="710.5"
+          y="510.5"
+          text-anchor="middle"
+          class="num"
+          fill="#c2410c"
+        >
+          10
+        </text>
+        <text x="731.0" y="510.5" class="card-title" fill="#7c2d12">
+          Fusion + rerank
+        </text>
+        <text x="698.0" y="536.0" class="opt" fill="#432818">
+          • RRF, k ≈ 60
+        </text>
+        <text x="698.0" y="553.1" class="opt" fill="#432818">
+          • Score fusion / веса
+        </text>
+        <text x="698.0" y="570.2" class="opt" fill="#432818">
+          • Cross-encoder / LLM
+        </text>
+        <text x="698.0" y="587.3" class="opt" fill="#432818">
+          • Свежесть, dedupe
+        </text>
+        <text x="698.0" y="604.4" class="opt" fill="#432818">
+          • Отбор под token budget
+        </text>
+        <line
+          x1="698.0"
+          y1="687"
+          x2="862.0"
+          y2="687"
+          stroke="#f3d2b5"
+          stroke-width="1"
+          stroke-dasharray="3 4"
+        ></line>
+        <text x="698.0" y="711" class="foot" fill="#c2410c">
+          Rerank → меньше шума и токенов
+        </text>
+      </g>
+      <line
+        x1="880.0"
+        y1="603.0"
+        x2="893.0"
+        y2="603.0"
+        stroke="#c2410c"
+        stroke-width="2"
+        marker-end="url(#arrowOrange)"
+        opacity="0.9"
+      ></line>
+      <g filter="url(#shadow)">
+        <rect
+          x="897.0"
+          y="480"
+          width="194"
+          height="246"
+          rx="14"
+          fill="#ffffff"
+          stroke="#f3d2b5"
+          stroke-width="1.2"
+        ></rect>
+        <rect
+          x="897.0"
+          y="480"
+          width="4.5"
+          height="246"
+          rx="2.2"
+          fill="#c2410c"
+          opacity="0.9"
+        ></rect>
+        <rect
+          x="912.0"
+          y="493"
+          width="25"
+          height="25"
+          rx="8"
+          fill="#ffedd5"
+        ></rect>
+        <text
+          x="924.5"
+          y="510.5"
+          text-anchor="middle"
+          class="num"
+          fill="#c2410c"
+        >
+          11
+        </text>
+        <text x="945.0" y="510.5" class="card-title" fill="#7c2d12">
+          Context builder
+        </text>
+        <text x="912.0" y="536.0" class="opt" fill="#432818">
+          • Top-k + parent expansion
+        </text>
+        <text x="912.0" y="553.1" class="opt" fill="#432818">
+          • Сжатие / суммаризация
+        </text>
+        <text x="912.0" y="570.2" class="opt" fill="#432818">
+          • Цитаты и source IDs
+        </text>
+        <text x="912.0" y="587.3" class="opt" fill="#432818">
+          • Важное — по краям
+        </text>
+        <text x="912.0" y="604.4" class="opt" fill="#432818">
+          • Политика конфликтов
+        </text>
+        <text x="912.0" y="621.5" class="opt" fill="#432818">
+          • Full-context &lt;200k*
+        </text>
+        <line
+          x1="912.0"
+          y1="687"
+          x2="1076.0"
+          y2="687"
+          stroke="#f3d2b5"
+          stroke-width="1"
+          stroke-dasharray="3 4"
+        ></line>
+        <text x="912.0" y="711" class="foot" fill="#c2410c">
+          Порядок и бюджет токенов важны
+        </text>
+      </g>
+      <line
+        x1="1094.0"
+        y1="603.0"
+        x2="1107.0"
+        y2="603.0"
+        stroke="#c2410c"
+        stroke-width="2"
+        marker-end="url(#arrowOrange)"
+        opacity="0.9"
+      ></line>
+      <g filter="url(#shadow)">
+        <rect
+          x="1111.0"
+          y="480"
+          width="194"
+          height="246"
+          rx="14"
+          fill="#ffffff"
+          stroke="#f3d2b5"
+          stroke-width="1.2"
+        ></rect>
+        <rect
+          x="1111.0"
+          y="480"
+          width="4.5"
+          height="246"
+          rx="2.2"
+          fill="#c2410c"
+          opacity="0.9"
+        ></rect>
+        <rect
+          x="1126.0"
+          y="493"
+          width="25"
+          height="25"
+          rx="8"
+          fill="#ffedd5"
+        ></rect>
+        <text
+          x="1138.5"
+          y="510.5"
+          text-anchor="middle"
+          class="num"
+          fill="#c2410c"
+        >
+          12
+        </text>
+        <text x="1159.0" y="510.5" class="card-title" fill="#7c2d12">
+          Generator
+        </text>
+        <text x="1126.0" y="536.0" class="opt" fill="#432818">
+          • LLM: только из контекста
+        </text>
+        <text x="1126.0" y="553.1" class="opt" fill="#432818">
+          • Cite + «не знаю»
+        </text>
+        <text x="1126.0" y="570.2" class="opt" fill="#432818">
+          • Structured output
+        </text>
+        <text x="1126.0" y="587.3" class="opt" fill="#432818">
+          • Low temperature
+        </text>
+        <text x="1126.0" y="604.4" class="opt" fill="#432818">
+          • Fine-tuned / multimodal
+        </text>
+        <line
+          x1="1126.0"
+          y1="687"
+          x2="1290.0"
+          y2="687"
+          stroke="#f3d2b5"
+          stroke-width="1"
+          stroke-dasharray="3 4"
+        ></line>
+        <text x="1126.0" y="711" class="foot" fill="#c2410c">
+          Контекст → cite / abstain
+        </text>
+      </g>
+      <line
+        x1="1308.0"
+        y1="603.0"
+        x2="1321.0"
+        y2="603.0"
+        stroke="#c2410c"
+        stroke-width="2"
+        marker-end="url(#arrowOrange)"
+        opacity="0.9"
+      ></line>
+      <g filter="url(#shadow)">
+        <rect
+          x="1325.0"
+          y="480"
+          width="194"
+          height="246"
+          rx="14"
+          fill="#ffffff"
+          stroke="#f3d2b5"
+          stroke-width="1.2"
+        ></rect>
+        <rect
+          x="1325.0"
+          y="480"
+          width="4.5"
+          height="246"
+          rx="2.2"
+          fill="#c2410c"
+          opacity="0.9"
+        ></rect>
+        <rect
+          x="1340.0"
+          y="493"
+          width="25"
+          height="25"
+          rx="8"
+          fill="#ffedd5"
+        ></rect>
+        <text
+          x="1352.5"
+          y="510.5"
+          text-anchor="middle"
+          class="num"
+          fill="#c2410c"
+        >
+          13
+        </text>
+        <text x="1373.0" y="510.5" class="card-title" fill="#7c2d12">
+          Verify + ответ
+        </text>
+        <text x="1340.0" y="536.0" class="opt" fill="#432818">
+          • Groundedness / citations
+        </text>
+        <text x="1340.0" y="553.1" class="opt" fill="#432818">
+          • Repair / re-retrieve
+        </text>
+        <text x="1340.0" y="570.2" class="opt" fill="#432818">
+          • Abstain / escalate
+        </text>
+        <text x="1340.0" y="587.3" class="opt" fill="#432818">
+          • Цитаты в ответе
+        </text>
+        <text x="1340.0" y="604.4" class="opt" fill="#432818">
+          • Feedback в eval
+        </text>
+        <line
+          x1="1340.0"
+          y1="687"
+          x2="1504.0"
+          y2="687"
+          stroke="#f3d2b5"
+          stroke-width="1"
+          stroke-dasharray="3 4"
+        ></line>
+        <text x="1340.0" y="711" class="foot" fill="#c2410c">
+          Нет опоры → re-retrieve/отказ
+        </text>
+      </g>
+      <path
+        d="M 1155.0 342 V 400 H 566.0 V 476"
+        fill="none"
+        stroke="#0f766e"
+        stroke-width="2.2"
+        stroke-dasharray="7 6"
+        marker-end="url(#arrowTeal)"
+      ></path>
+      <rect
+        x="813.5"
+        y="387"
+        width="94"
+        height="26"
+        rx="13"
+        fill="#ffffff"
+        stroke="#0f766e"
+        stroke-width="1.2"
+      ></rect>
+      <text x="860.5" y="404.5" text-anchor="middle" class="pill-text">
+        индекс →
+      </text>
+      <text x="44" y="769" class="small-label">
+        СКВОЗНЫЕ КОНТУРЫ · РАБОТАЮТ НАД ОБОИМИ ПЛЕЙНАМИ
+      </text>
+      <g filter="url(#shadow)">
+        <rect
+          x="41.0"
+          y="780"
+          width="479"
+          height="160"
+          rx="14"
+          fill="#faf5ff"
+          stroke="#d8b4fe"
+          stroke-width="1.2"
+        ></rect>
+        <rect
+          x="56.0"
+          y="793"
+          width="25"
+          height="25"
+          rx="8"
+          fill="#ede9fe"
+        ></rect>
+        <text
+          x="68.5"
+          y="810.5"
+          text-anchor="middle"
+          class="num"
+          fill="#7c3aed"
+        >
+          14
+        </text>
+        <text x="89.0" y="810.5" class="cross-title" fill="#4c1d95">
+          Evaluation &amp; observability
+        </text>
+        <text x="56.0" y="839" class="cross-opt" fill="#2e1065">
+          • Retrieval: context precision / recall, NDCG, MAP, MRR
+        </text>
+        <text x="56.0" y="864" class="cross-opt" fill="#2e1065">
+          • Embeddings: MTEB · BEIR · ANN: recall, QPS, build, size
+        </text>
+        <text x="56.0" y="889" class="cross-opt" fill="#2e1065">
+          • E2E: correctness, groundedness, citations, latency, cost
+        </text>
+        <text x="56.0" y="914" class="cross-opt" fill="#2e1065">
+          • Golden set + AI judge / люди · traces, A/B, drift, версии
+        </text>
+      </g>
+      <g filter="url(#shadow)">
+        <rect
+          x="540.5"
+          y="780"
+          width="479"
+          height="160"
+          rx="14"
+          fill="#eff6ff"
+          stroke="#bfdbfe"
+          stroke-width="1.2"
+        ></rect>
+        <rect
+          x="555.5"
+          y="793"
+          width="25"
+          height="25"
+          rx="8"
+          fill="#dbeafe"
+        ></rect>
+        <text
+          x="568.0"
+          y="810.5"
+          text-anchor="middle"
+          class="num"
+          fill="#2563eb"
+        >
+          15
+        </text>
+        <text x="588.5" y="810.5" class="cross-title" fill="#1e3a8a">
+          Memory &amp; context budget
+        </text>
+        <text x="555.5" y="839" class="cross-opt" fill="#172554">
+          • Internal (веса) → short-term (контекст) → long-term (RAG)
+        </text>
+        <text x="555.5" y="864" class="cross-opt" fill="#172554">
+          • Бюджет: пример 30% long-term → 70% short-term
+        </text>
+        <text x="555.5" y="889" class="cross-opt" fill="#172554">
+          • add / delete / summarize / reflect; FIFO → summary → merge
+        </text>
+        <text x="555.5" y="914" class="cross-opt" fill="#172554">
+          • Частое → веса; редкое → long-term; ситуативное → контекст
+        </text>
+      </g>
+      <g filter="url(#shadow)">
+        <rect
+          x="1040.0"
+          y="780"
+          width="479"
+          height="160"
+          rx="14"
+          fill="#fff1f2"
+          stroke="#fecdd3"
+          stroke-width="1.2"
+        ></rect>
+        <rect
+          x="1055.0"
+          y="793"
+          width="25"
+          height="25"
+          rx="8"
+          fill="#ffe4e6"
+        ></rect>
+        <text
+          x="1067.5"
+          y="810.5"
+          text-anchor="middle"
+          class="num"
+          fill="#e11d48"
+        >
+          16
+        </text>
+        <text x="1088.0" y="810.5" class="cross-title" fill="#881337">
+          Guardrails &amp; безопасность
+        </text>
+        <text x="1055.0" y="839" class="cross-opt" fill="#4c0519">
+          • ACL/PII-фильтр до retrieval; изоляция tenant
+        </text>
+        <text x="1055.0" y="864" class="cross-opt" fill="#4c0519">
+          • Retrieved text и tool output — недоверенные данные
+        </text>
+        <text x="1055.0" y="889" class="cross-opt" fill="#4c0519">
+          • Write actions: allowlist + подтверждение + аудит
+        </text>
+        <text x="1055.0" y="914" class="cross-opt" fill="#4c0519">
+          • Prompt injection, exfiltration, stale data, over-trust
+        </text>
+      </g>
+      <text x="44" y="965" font-size="10.8" fill="#64748b">
+        * Semantic chunking, декомпозиция запроса и parent expansion — доп.
+        практика сверх текста главы; full-context &lt;200k токенов — ориентир
+        Anthropic для Claude, не универсальное правило.
+      </text>
+    </svg>
+    <figcaption>
+      <b>Как читать:</b> зелёный контур — подготовка индекса; оранжевый — путь
+      запроса; нижние карточки — сквозные контуры. Единственный мост между
+      плейнами — индекс: качество offline-контура задаёт потолок online-ответов.
+    </figcaption>
+  </figure>
+</section>
+<section id="nodes" class="panel">
+  <div class="sec-head">
+    <span class="kicker">Узлы RAG</span>
+    <h2>Что делает каждый узел, какие есть варианты и где риск</h2>
+    <p class="sec-sub">
+      Читай сверху вниз: сначала offline (1–6), потом online (7–13), затем
+      сквозные контуры (14–16). В каждой карточке — назначение, варианты и
+      правило. Два компонента RAG — <b>retriever</b> (indexing + querying) и
+      <b>generator</b>; «document» в главе означает и целый документ, и chunk.
+    </p>
+  </div>
+  <h3 class="plane-title">
+    Offline · индексация
+    <small
+      >1–6 · строится заранее и обновляется; качество здесь задаёт потолок
+      ответов</small
+    >
+  </h3>
+  <div class="node-grid">
+    <article class="node offline" id="n1">
+      <div class="node-top">
+        <span class="num">1</span>
+        <h4>Источники</h4>
+        <span class="badge">offline</span>
+      </div>
+      <p class="purpose">
+        Откуда берём знания и какие ограничения доступа и свежести действуют.
+      </p>
+      <ul class="opts">
+        <li><b>Документы:</b> PDF, wiki, Q&amp;A, код, тикеты</li>
+        <li><b>Коммуникации:</b> email, Slack, встречи, звонки</li>
+        <li><b>Данные:</b> таблицы/БД, веб-страницы, API</li>
+        <li><b>Мультимодальность:</b> изображения, аудио, видео</li>
+      </ul>
+      <p class="rule">
+        <b>Правило:</b> Собирать метаданные, дату, ACL и версию источника сразу
+        — иначе фильтры и свежесть не починить позже.
+      </p>
+    </article>
+    <article class="node offline" id="n2">
+      <div class="node-top">
+        <span class="num">2</span>
+        <h4>Ingestion + парсинг</h4>
+        <span class="badge">offline</span>
+      </div>
+      <p class="purpose">
+        Превращаем сырые файлы в чистый текст и структуру, не теряя смысл.
+      </p>
+      <ul class="opts">
+        <li>PDF/HTML-парсеры, OCR, ASR (аудио/видео)</li>
+        <li>Таблицы, код, заголовки и границы разделов</li>
+        <li>Чистка, дедупликация, определение языка</li>
+        <li>ACL, PII, версия источника</li>
+      </ul>
+      <p class="rule">
+        <b>Правило:</b> Заголовки, таблицы и границы разделов — это будущий
+        контекст; не выбрасывать при очистке.
+      </p>
+    </article>
+    <article class="node offline" id="n3">
+      <div class="node-top">
+        <span class="num">3</span>
+        <h4>Chunking</h4>
+        <span class="badge">offline</span>
+      </div>
+      <p class="purpose">
+        Режем на единицы, которые можно индексировать и потом собрать в
+        контекст.
+      </p>
+      <ul class="opts">
+        <li><b>Fixed-size:</b> символы / слова / токены</li>
+        <li>
+          <b>Recursive:</b> раздел → абзац → предложение, пока не влезет в
+          максимум
+        </li>
+        <li>
+          <b>Структурный:</b> Q&amp;A-пара, функция кода, реплика транскрипта,
+          таблица
+        </li>
+        <li>
+          <b>Semantic:</b> границы по смене темы — <i>доп. практика</i>, дороже
+          и менее стабильно
+        </li>
+        <li>
+          <b>Token-based:</b> по токенайзеру генератора; смена tokenizer →
+          reindex
+        </li>
+      </ul>
+      <p class="rule">
+        <b>Правило:</b> Размер и overlap — только через eval set; chunk ≤ лимит
+        embedding-модели и ≤ контекст генератора; конфиг чанкинга
+        версионировать.
+      </p>
+    </article>
+    <article class="node offline" id="n4">
+      <div class="node-top">
+        <span class="num">4</span>
+        <h4>Обогащение (contextual retrieval)</h4>
+        <span class="badge">offline</span>
+      </div>
+      <p class="purpose">
+        Дополняем chunk контекстом, чтобы он был понятен вне исходного
+        документа.
+      </p>
+      <ul class="opts">
+        <li>
+          <b>Metadata:</b> title, section, tags, entities, error codes, дата
+        </li>
+        <li>
+          <b>Вопросы</b>, на которые отвечает chunk (особенно для support)
+        </li>
+        <li>
+          <b>LLM situating context:</b> 50–100 токенов; добавить к chunk до
+          индексации (Anthropic)
+        </li>
+        <li>
+          Заголовок / саммари родительского документа;
+          <b>parent expansion</b> при сборке контекста — <i>доп. практика</i>
+        </li>
+      </ul>
+      <p class="rule">
+        <b>Правило:</b> Если из chunk непонятно, о чём он, retriever его не
+        найдёт; обогащение делается до индексации.
+      </p>
+    </article>
+    <article class="node offline" id="n5">
+      <div class="node-top">
+        <span class="num">5</span>
+        <h4>Индексы и хранилище</h4>
+        <span class="badge">offline</span>
+      </div>
+      <p class="purpose">
+        Строим каналы поиска и храним всё, что нужно для retrieval.
+      </p>
+      <ul class="opts">
+        <li>
+          <b>Lexical:</b> inverted index, TF-IDF, BM25 / BM25+ / BM25F,
+          Elasticsearch
+        </li>
+        <li>
+          <b>Dense:</b> embedding-модель + vector DB; ANN: HNSW, IVF, PQ, LSH,
+          Annoy, SPTAG, FLANN
+        </li>
+        <li>
+          <b>Мультимодальный:</b> CLIP / эмбеддинги текста и изображений;
+          captions и теги
+        </li>
+        <li><b>Табличный:</b> схема + SQL executor, не vector search</li>
+        <li><b>Хранить:</b> текст, metadata, ACL, версии, parent doc ID</li>
+      </ul>
+      <p class="rule">
+        <b>Правило:</b> Та же embedding-модель на index/query; её смена =
+        reindex. ANN-индекс — компромисс recall / QPS / build time / index size;
+        exact kNN — для малых наборов.
+      </p>
+    </article>
+    <article class="node offline" id="n6">
+      <div class="node-top">
+        <span class="num">6</span>
+        <h4>Эксплуатация индекса</h4>
+        <span class="badge">offline</span>
+      </div>
+      <p class="purpose">Держим индекс свежим, консистентным и управляемым.</p>
+      <ul class="opts">
+        <li>Full rebuild vs incremental upsert / delete</li>
+        <li>Re-embed только изменённых документов</li>
+        <li>TTL, CDC / webhooks, синхронизация ACL</li>
+        <li>Backup, canary, версионирование индекса</li>
+      </ul>
+      <p class="rule">
+        <b>Правило:</b> Delete и отзыв прав должны доезжать до индекса; иначе
+        RAG будет цитировать то, что пользователю уже нельзя видеть.
+      </p>
+    </article>
+  </div>
+
+  <h3 class="plane-title online">
+    Online · запрос
+    <small
+      >7–13 · срабатывает на каждый запрос; важны latency, стоимость и точность
+      маршрута</small
+    >
+  </h3>
+  <div class="node-grid">
+    <article class="node online" id="n7">
+      <div class="node-top">
+        <span class="num">7</span>
+        <h4>Запрос</h4>
+        <span class="badge">online</span>
+      </div>
+      <p class="purpose">Фиксируем вход и условия, от которых зависит поиск.</p>
+      <ul class="opts">
+        <li>Query + история диалога</li>
+        <li>User / tenant / ACL</li>
+        <li>Дата, язык, locale, фильтры</li>
+        <li>Обратная связь, логи, трассировка</li>
+      </ul>
+      <p class="rule">
+        <b>Правило:</b> Логировать запрос, переписанный запрос, фильтры,
+        кандидатов, выбранный контекст и ответ — без этого нельзя отлаживать.
+      </p>
+    </article>
+    <article class="node online" id="n8">
+      <div class="node-top">
+        <span class="num">8</span>
+        <h4>Понимание запроса</h4>
+        <span class="badge">online</span>
+      </div>
+      <p class="purpose">
+        Превращаем сырой запрос в пригодный для поиска и выбираем маршрут.
+      </p>
+      <ul class="opts">
+        <li>
+          <b>Rewrite to standalone:</b> «How about Emily Doe?» → «When did Emily
+          Doe last buy?»
+        </li>
+        <li>
+          <b>Нормализация / расширение:</b> синонимы, аббревиатуры, контекст
+        </li>
+        <li><b>Маршрут:</b> RAG / SQL / web / прямой ответ / отказ</li>
+        <li>
+          <b>Intent-классификатор;</b> класс IRRELEVANT, чтобы не тратить
+          compute
+        </li>
+        <li>Декомпозиция multi-hop запроса — <i>доп. практика</i></li>
+      </ul>
+      <p class="rule">
+        <b>Правило:</b> Если для rewrite не хватает данных (например, «his
+        wife»), сначала запрос в БД или уточнение; не выдумывать сущность.
+      </p>
+    </article>
+    <article class="node online" id="n9">
+      <div class="node-top">
+        <span class="num">9</span>
+        <h4>Retrieval</h4>
+        <span class="badge">online</span>
+      </div>
+      <p class="purpose">Достаём кандидатов из нужного канала с учётом прав.</p>
+      <ul class="opts">
+        <li><b>Lexical:</b> BM25 / Elasticsearch, точные термины и коды</li>
+        <li><b>Dense:</b> embedding запроса → ANN top-k</li>
+        <li>
+          <b>Hybrid:</b> каскад (дешёвый кандидат → точный) или параллельно
+        </li>
+        <li>Pre-filter по metadata / ACL / дате до поиска</li>
+        <li>SQL (text-to-SQL) и мультимодальный CLIP-поиск</li>
+      </ul>
+      <p class="rule">
+        <b>Правило:</b> k — гиперпараметр под задачу и модель; в каскаде первый
+        этап обязан давать высокий recall; права проверяются до retrieval.
+      </p>
+    </article>
+    <article class="node online" id="n10">
+      <div class="node-top">
+        <span class="num">10</span>
+        <h4>Fusion + rerank</h4>
+        <span class="badge">online</span>
+      </div>
+      <p class="purpose">Сливаем кандидатов и оставляем самое релевантное.</p>
+      <ul class="opts">
+        <li><b>RRF:</b> <code>Score(D)=Σ 1/(k+rᵢ(D))</code>, k ≈ 60</li>
+        <li>Weighted score fusion (нормализация оценок)</li>
+        <li>
+          Reranker: cross-encoder или LLM; recency boost для свежих данных
+        </li>
+        <li>Dedupe, diversity (MMR — <i>доп. практика</i>)</li>
+        <li>Обрезка по бюджету токенов</li>
+      </ul>
+      <p class="rule">
+        <b>Правило:</b> Rerank — после recall: дешёвый retriever берёт больше
+        кандидатов, дорогой reranker — меньше и точнее.
+      </p>
+    </article>
+    <article class="node online" id="n11">
+      <div class="node-top">
+        <span class="num">11</span>
+        <h4>Context builder</h4>
+        <span class="badge">online</span>
+      </div>
+      <p class="purpose">Собираем финальный контекст под бюджет модели.</p>
+      <ul class="opts">
+        <li>Top-k chunks (+ parent expansion — <i>доп. практика</i>)</li>
+        <li>Сжатие / суммаризация; цитаты и source IDs</li>
+        <li>Порядок: ключевое — в начале/конце (модель лучше читает края)</li>
+        <li>
+          Политика конфликтов: свежесть / приоритет источника / явно указать
+          противоречие
+        </li>
+        <li>
+          Full-context, если база маленькая (&lt;200k токенов у Claude —
+          ориентир Anthropic)
+        </li>
+      </ul>
+      <p class="rule">
+        <b>Правило:</b> Оставлять место под ответ и инструкции; не превышать
+        context limit; не склеивать противоречивые источники без пометки.
+      </p>
+    </article>
+    <article class="node online" id="n12">
+      <div class="node-top">
+        <span class="num">12</span>
+        <h4>Generator</h4>
+        <span class="badge">online</span>
+      </div>
+      <p class="purpose">Генерируем ответ, опираясь на контекст.</p>
+      <ul class="opts">
+        <li>Обычная LLM / доменная / fine-tuned / мультимодальная</li>
+        <li>
+          Промпт: «только из контекста», «цитируй», «если нет данных — скажи об
+          этом»
+        </li>
+        <li>Structured output для API; low temperature для фактов</li>
+        <li>Citations и явная маркировка неуверенности</li>
+      </ul>
+      <p class="rule">
+        <b>Правило:</b> Generator не обязан компенсировать плохой retrieval:
+        если в контексте нет ответа — это режим abstain, а не повод
+        галлюцинировать.
+      </p>
+    </article>
+    <article class="node online" id="n13">
+      <div class="node-top">
+        <span class="num">13</span>
+        <h4>Verify + ответ</h4>
+        <span class="badge">online</span>
+      </div>
+      <p class="purpose">Проверяем опору на источники и отдаём ответ.</p>
+      <ul class="opts">
+        <li>Groundedness / citation check (LLM judge, NLI, правила)</li>
+        <li>Repair / re-retrieve при неподтверждённых утверждениях</li>
+        <li>Abstain или human escalation</li>
+        <li>Цитаты и ссылки в ответе; сбор feedback</li>
+      </ul>
+      <p class="rule">
+        <b>Правило:</b> Нет поддержки в контексте → повторный retrieval или
+        «недостаточно данных»; результат проверки логировать.
+      </p>
+    </article>
+  </div>
+
+  <h3 class="plane-title cross">
+    Сквозные контуры <small>14–16 · работают над обоими плейнами</small>
+  </h3>
+  <div class="node-grid">
+    <article class="node cross" id="n14">
+      <div class="node-top">
+        <span class="num">14</span>
+        <h4>Evaluation &amp; observability</h4>
+        <span class="badge">cross</span>
+      </div>
+      <p class="purpose">Измеряем качество на каждом узле и всей системы.</p>
+      <ul class="opts">
+        <li><b>Retrieval:</b> context precision/recall; NDCG, MAP, MRR</li>
+        <li><b>Embeddings:</b> MTEB + доменная проверка близости</li>
+        <li>
+          <b>ANN:</b> recall, QPS, build time, index size (ANN-Benchmarks); IR:
+          BEIR
+        </li>
+        <li>
+          <b>E2E:</b> correctness, groundedness, citations, abstention, latency,
+          cost
+        </li>
+        <li>
+          <b>Golden set:</b> запросы + размеченные документы; AI judge + люди
+        </li>
+      </ul>
+      <p class="rule">
+        <b>Правило:</b> Оценивать покомпонентно и end-to-end; без золотого
+        набора изменения в RAG — гадание.
+      </p>
+    </article>
+    <article class="node cross" id="n15">
+      <div class="node-top">
+        <span class="num">15</span>
+        <h4>Memory &amp; context budget</h4>
+        <span class="badge">cross</span>
+      </div>
+      <p class="purpose">
+        Решаем, что держать в весах, что в контексте, что во внешней памяти.
+      </p>
+      <ul class="opts">
+        <li><b>Internal:</b> знания из обучения; меняются только с моделью</li>
+        <li>
+          <b>Short-term:</b> context window — сообщения, retrieved docs, планы,
+          tool outputs
+        </li>
+        <li>
+          <b>Long-term:</b> внешнее хранилище / RAG; живёт между задачами,
+          удаляется без переобучения
+        </li>
+        <li><b>Management:</b> add/delete, FIFO, summarize, reflect, merge</li>
+      </ul>
+      <p class="rule">
+        <b>Правило:</b> Частое и общее → internal; редкое → long-term;
+        ситуативное → short-term. Бюджет: пример 30% long-term → 70% short-term.
+      </p>
+    </article>
+    <article class="node cross" id="n16">
+      <div class="node-top">
+        <span class="num">16</span>
+        <h4>Guardrails и безопасность</h4>
+        <span class="badge">cross</span>
+      </div>
+      <p class="purpose">
+        Не даём retrieved-тексту и инструментам управлять системой.
+      </p>
+      <ul class="opts">
+        <li>ACL/PII-фильтры до retrieval, изоляция tenant</li>
+        <li>
+          Retrieved text и tool output — недоверенные данные (prompt injection)
+        </li>
+        <li>
+          Write actions: allowlist, подтверждение человека, sandbox, аудит
+        </li>
+        <li>Контроль устаревших данных и over-trust к модели</li>
+      </ul>
+      <p class="rule">
+        <b>Правило:</b> Read-only и write actions разделять; автономность
+        выдавать по действиям, а не «агенту целиком».
+      </p>
+    </article>
+  </div>
+</section>
+<section id="retrieval" class="panel">
+  <div class="sec-head">
+    <span class="kicker orange">Retrieval</span>
+    <h2>Term-based vs embedding-based vs hybrid</h2>
+    <p class="sec-sub">
+      Retrieval ранжирует документы по релевантности запросу; разница — как
+      считается оценка. RAG вырос из retrieve-then-generate (Chen et al., 2017),
+      термин ввели Lewis et al. (2020): retriever + generator, которых в
+      оригинале обучали вместе; в современных системах чаще берут готовые
+      компоненты, но end-to-end fine-tuning может улучшить систему.
+    </p>
+  </div>
+  <div class="table-wrap">
+    <table class="cmp">
+      <thead>
+        <tr>
+          <th>Подход</th>
+          <th>Как работает</th>
+          <th>Сильные стороны</th>
+          <th>Слабые места / когда ломается</th>
+          <th>Когда выбирать</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>
+            Term-based (lexical)<br /><span class="mono"
+              >BM25 · TF-IDF · Elasticsearch</span
+            >
+          </td>
+          <td>
+            Inverted index: термин → документы с ним. Ранжирование по совпадению
+            терминов; TF-IDF / BM25.
+          </td>
+          <td>
+            Очень быстро и дёшево; работает out-of-the-box; точные слова, коды
+            ошибок, артикулы, имена, редкие термины.
+          </td>
+          <td>
+            Не понимает синонимы и смысл; зависит от tokenization; n-gram
+            overlap плохо различает длинные документы; простота = меньше ручек
+            для улучшения.
+          </td>
+          <td>
+            Exact-match канал, коды/артикулы/продукты, baseline; почти всегда
+            как часть hybrid.
+          </td>
+        </tr>
+        <tr>
+          <td>
+            Embedding-based (semantic / dense)<br /><span class="mono"
+              >embedding → vector DB → ANN</span
+            >
+          </td>
+          <td>
+            Embedding документа и запроса → поиск ближайших векторов (cosine и
+            др.) → top-k chunks.
+          </td>
+          <td>
+            Семантика и парафразы; можно fine-tune retriever/embedding-модель;
+            качество растёт с моделью.
+          </td>
+          <td>
+            Дороже и медленнее: embedding + vector storage + vector search;
+            может «прятать» точные токены (например,
+            <code class="inline-code">EADDRNOTAVAIL (99)</code>); качество =
+            качество embedding-модели.
+          </td>
+          <td>
+            Смысловые вопросы, перефразировки, большие корпуса; когда есть
+            бюджет на embeddings и vector DB.
+          </td>
+        </tr>
+        <tr>
+          <td>
+            Hybrid<br /><span class="mono"
+              >lexical + dense → RRF / cascade</span
+            >
+          </td>
+          <td>
+            Оба канала: последовательно (дешёвый кандидат → точный) или
+            параллельно с fusion ранжирований.
+          </td>
+          <td>
+            Покрывает и точные термины, и смысл; обычно лучший
+            production-дефолт.
+          </td>
+          <td>
+            Больше компонентов и latency; нужен тюнинг k и весов; RRF —
+            эвристика, не «магия».
+          </td>
+          <td>
+            Почти все production-RAG, где важны и коды/имена, и семантика.
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="table-note">
+    <b>Терминология:</b> term-based — sparse (one-hot / разреженные векторы
+    терминов); embedding-based обычно dense, но бывают sparse embeddings.
+    <b>SPLADE</b> — sparse embeddings, но по сильным/слабым сторонам ближе к
+    embedding-retrieval, поэтому деление «sparse vs dense» может путать; в главе
+    используется <b>term-based vs embedding-based</b>.
+  </p>
+
+  <div class="formula-grid">
+    <div class="formula">
+      <div class="flabel">TF-IDF</div>
+      <code>IDF(t) = log( N / C(t) ) Score(D,Q) = Σ IDF(tᵢ) · f(tᵢ,D)</code>
+      <small
+        ><b>f(t,D)</b> — частота термина в документе; <b>N</b> — всего
+        документов; <b>C(t)</b> — сколько документов содержат t. Редкий термин =
+        выше IDF.</small
+      >
+    </div>
+    <div class="formula">
+      <div class="flabel">BM25</div>
+      <code
+        >модификация TF-IDF: нормализует term frequency по длине документа</code
+      >
+      <small
+        >Варианты: BM25+, BM25F. Длинные документы чаще содержат термин — без
+        нормализации они несправедливо выигрывают. Tokenization: lower-case,
+        пунктуация, stop words, n-grams («hot dog»).</small
+      >
+    </div>
+    <div class="formula">
+      <div class="flabel">Reciprocal Rank Fusion</div>
+      <code>Score(D) = Σ 1 / (k + rᵢ(D)) k ≈ 60</code>
+      <small
+        ><b>rᵢ(D)</b> — ранг документа у retriever i; <b>k</b> — сглаживание,
+        чтобы не делить на ноль и ограничить влияние нижних рангов. Суммируем по
+        всем ранжированиям.</small
+      >
+    </div>
+  </div>
+
+  <div class="grid-2" style="margin-top: 14px">
+    <div class="subcard">
+      <h4>Vector search: exact kNN → ANN</h4>
+      <ul class="list orange">
+        <li>
+          <b>Точный kNN:</b> сравниваем embedding запроса со всеми векторами
+          (cosine similarity), сортируем, возвращаем k. Точность максимальная,
+          но дорого и медленно — только для небольших наборов.
+        </li>
+        <li>
+          <b>ANN:</b> приближённый поиск; жертвуем частью recall ради
+          скорости/памяти. Индекс — это компромисс:
+          <b>recall / QPS / build time / index size</b>.
+        </li>
+        <li>
+          <b>Библиотеки:</b> FAISS, ScaNN (Google), Annoy (Spotify), Hnswlib;
+          также SPTAG (Microsoft), FLANN. <b>ANN-Benchmarks</b> сравнивает
+          алгоритмы по этим метрикам.
+        </li>
+        <li>
+          <b>Vector DB</b> = хранение векторов + быстрый vector search; её также
+          можно строить на обычной БД, расширенной под векторы.
+        </li>
+      </ul>
+    </div>
+    <div class="subcard">
+      <h4>Когда что использовать</h4>
+      <ul class="decision-grid" style="grid-template-columns: 1fr">
+        <li>
+          <b>Точные коды, артикулы, имена, редкие термины</b>
+          <span class="arrow">→</span> lexical-канал обязателен
+        </li>
+        <li>
+          <b>Смысл, парафразы, «вопрос не словами документа»</b>
+          <span class="arrow">→</span> dense-канал
+        </li>
+        <li>
+          <b>И то и другое</b> <span class="arrow">→</span> hybrid + rerank; RRF
+          для параллельных списков, каскад — для экономии
+        </li>
+        <li>
+          <b>Агрегации, join, «сколько продано за 7 дней»</b>
+          <span class="arrow">→</span> Text-to-SQL + SQL executor, не vector
+          search
+        </li>
+        <li>
+          <b>Изображения по смыслу</b>
+          <span class="arrow">→</span> мультимодальные embeddings (CLIP); по
+          подписям/тегам — metadata-поиск
+        </li>
+        <li>
+          <b>База маленькая (&lt;200k токенов у Claude)</b>
+          <span class="arrow">→</span> можно попробовать full-context, но
+          проверить на eval
+        </li>
+      </ul>
+    </div>
+  </div>
+
+  <h3 class="block-title">Алгоритмы ANN: что выбрать и чем платить</h3>
+  <div class="algo-grid">
+    <div class="algo">
+      <span class="aname">HNSW</span
+      ><span class="adesc"
+        >Многоуровневый graph; поиск идёт по рёбрам между похожими
+        векторами.</span
+      ><span class="atrade"
+        >Высокий recall и быстрый query, но дорогая сборка и память.</span
+      >
+    </div>
+    <div class="algo">
+      <span class="aname">IVF</span
+      ><span class="adesc"
+        >K-means кластеризует векторы; запрос ищет в ближайших центроидах.</span
+      ><span class="atrade"
+        >Обычно 100–10 000 векторов на кластер; часто в паре с PQ; параметр
+        nprobe — trade-off recall/скорость.</span
+      >
+    </div>
+    <div class="algo">
+      <span class="aname">Product Quantization</span
+      ><span class="adesc"
+        >Сжимает вектор, разбивая его на subvectors и квантуя их.</span
+      ><span class="atrade"
+        >Меньше памяти и быстрее, но теряет точность; основа FAISS.</span
+      >
+    </div>
+    <div class="algo">
+      <span class="aname">LSH</span
+      ><span class="adesc">Хэширует похожие векторы в одни buckets.</span
+      ><span class="atrade"
+        >Быстро строится, меньше памяти; менее точен. Реализован в FAISS и
+        Annoy.</span
+      >
+    </div>
+    <div class="algo">
+      <span class="aname">Annoy</span
+      ><span class="adesc"
+        >Лес случайных бинарных деревьев; каждый split — случайная линия.</span
+      ><span class="atrade"
+        >Простой read-heavy вариант; открытая реализация Spotify.</span
+      >
+    </div>
+    <div class="algo">
+      <span class="aname">Точный kNN</span
+      ><span class="adesc">Полный перебор с cosine similarity.</span
+      ><span class="atrade"
+        >Максимальная точность; O(N) на запрос — только малые наборы.</span
+      >
+    </div>
+  </div>
+  <p class="table-note">
+    <b>Trade-off индекса:</b> чем детальнее индекс, тем точнее retrieval, но тем
+    дольше индексация и больше памяти. HNSW — точнее и быстрее в query, LSH —
+    проще и легче. Оценивай на своих данных: ANN-Benchmarks и BEIR (14
+    IR-бенчмарков) помогают сравнить решения.
+  </p>
+</section>
+<section id="chunking" class="panel">
+  <div class="sec-head">
+    <span class="kicker orange">Chunking</span>
+    <h2>Chunking: стратегии, размер, overlap</h2>
+    <p class="sec-sub">
+      Chunk — единица индексации и retrieval. От него зависит и что найдётся, и
+      сколько токенов попадёт в контекст. В главе «document» используется и для
+      целого документа, и для chunk.
+    </p>
+  </div>
+  <div class="table-wrap">
+    <table class="cmp">
+      <thead>
+        <tr>
+          <th>Стратегия</th>
+          <th>Как работает</th>
+          <th>Когда подходит</th>
+          <th>Риск / цена</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>Fixed-size</td>
+          <td>Режем по N символов, слов или токенов.</td>
+          <td>Быстрый baseline; однородные тексты.</td>
+          <td>
+            Режет смысл и сущности на границе; без overlap теряет контекст.
+          </td>
+        </tr>
+        <tr>
+          <td>Recursive</td>
+          <td>
+            Пытаемся раздел → абзац → предложение, пока chunk не влезет в
+            максимум.
+          </td>
+          <td>Универсальный дефолт для документов со структурой.</td>
+          <td>Нужен парсер, который сохраняет заголовки и границы.</td>
+        </tr>
+        <tr>
+          <td>Structure-aware</td>
+          <td>
+            Q&amp;A-пара, функция/класс кода, реплика транскрипта, таблица —
+            отдельный chunk.
+          </td>
+          <td>Доменные данные: support, код, встречи, таблицы.</td>
+          <td>Зависит от формата; меньше переносимость между источниками.</td>
+        </tr>
+        <tr>
+          <td>
+            Semantic <span class="badge" style="margin-left: 4px">доп.</span>
+          </td>
+          <td>Границы по смене темы/смысла (по embeddings).</td>
+          <td>Длинные неструктурированные тексты.</td>
+          <td>Дороже, менее предсказуемо; не заменяет eval.</td>
+        </tr>
+        <tr>
+          <td>Token-based</td>
+          <td>
+            Границы по токенайзеру генеративной модели (например, Llama 3).
+          </td>
+          <td>Нужен жёсткий контроль лимита контекста.</td>
+          <td>Смена tokenizer/модели → reindex.</td>
+        </tr>
+        <tr>
+          <td>Contextual enrichment</td>
+          <td>
+            Добавляем к chunk заголовок, саммари, вопросы, situating-контекст
+            50–100 токенов.
+          </td>
+          <td>Chunk непонятен вне документа; повышает находимость.</td>
+          <td>
+            Дополнительные токены и стоимость индексации; контекст нужно
+            генерировать качественно.
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="grid-2" style="margin-top: 13px">
+    <div class="callout blue" style="margin-top: 0">
+      <b>Overlap обязателен.</b> Без перекрытия важная граничная информация
+      может не попасть ни в один chunk: «I left my wife | a note» → ни один
+      chunk не передаёт смысл целиком. Overlap и размер chunk — гиперпараметры,
+      их подбирают на eval set, а не «на глаз». Chunk не должен превышать лимит
+      embedding-модели и контекст генератора.
+    </div>
+    <div class="callout" style="margin-top: 0">
+      <b>Long context не отменяет RAG.</b> Данные растут быстрее контекста;
+      модель может хуже использовать длинный контекст (attention dilution), а
+      каждый токен — это стоимость и latency. Anthropic: при базе &lt;200k
+      токенов (~500 страниц) для Claude можно включить всё в prompt без RAG — но
+      это ориентир для конкретной модели, а не общее правило. Решай по eval.
+    </div>
+  </div>
+  <ul class="list" style="margin-top: 12px">
+    <li>
+      <b>Меньше chunk:</b> больше chunks в контексте → шире покрытие и
+      разнообразие, но выше риск потерять общий контекст, больше embeddings,
+      больше векторный индекс, выше стоимость и latency.
+    </li>
+    <li>
+      <b>Больше chunk:</b> лучше сохраняет контекст, но шумнее, занимает больше
+      токенов и уменьшает число кандидатов, которые можно включить.
+    </li>
+    <li>
+      <b>Нет универсального размера/overlap:</b> экспериментируй с chunk size,
+      overlap, k и reranker на своих запросах; фиксируй версию конфига чанкинга.
+    </li>
+  </ul>
+</section>
+<section id="agents" class="panel">
+  <div class="sec-head">
+    <span class="kicker violet">Agents</span>
+    <h2>Агенты: среда, планирование, инструменты, рефлексия</h2>
+    <p class="sec-sub">
+      Agent — всё, что воспринимает среду и действует на неё; характеризуется
+      средой и множеством действий. AI-модель — «мозг»/planner: получает задачу
+      и обратную связь, планирует шаги, решает, достигнута ли цель. ChatGPT с
+      поиском, кодом и генерацией картинок — агент; RAG-система с retriever и
+      SQL executor — тоже агент, где это инструменты. Пример: SWE-agent — среда
+      «компьютер с терминалом и файловой системой», действия — навигация по
+      репозиторию, поиск и просмотр файлов, редактирование строк.
+    </p>
+  </div>
+
+  <div class="loop-wrap">
+    <div class="agent-loop" aria-label="Цикл агента">
+      <div class="loop-step">
+        <span class="step-num">1</span><b>Task</b
+        ><small>Цель + ограничения: бюджет, срок, формат</small>
+      </div>
+      <div class="loop-arrow">→</div>
+      <div class="loop-step planner">
+        <span class="step-num">2</span><b>Planner</b
+        ><small>План: шаги или вызовы функций; декомпозиция</small>
+      </div>
+      <div class="loop-arrow">→</div>
+      <div class="loop-step validator">
+        <span class="step-num">3</span><b>Validator</b
+        ><small>Эвристики / AI judge / человек: план валиден?</small>
+      </div>
+      <div class="loop-arrow">→</div>
+      <div class="loop-step executor">
+        <span class="step-num">4</span><b>Executor</b
+        ><small>Function calling → tools / среда</small>
+      </div>
+      <div class="loop-arrow">→</div>
+      <div class="loop-step observe">
+        <span class="step-num">5</span><b>Observation</b
+        ><small>Результат, ошибки, новые данные</small>
+      </div>
+      <div class="loop-arrow">→</div>
+      <div class="loop-step reflect">
+        <span class="step-num">6</span><b>Reflect</b
+        ><small>Цель достигнута? План верен? Что исправить?</small>
+      </div>
+    </div>
+    <div class="loop-note">
+      <span><b>↺</b> невалидный план → назад к Planner</span>
+      <span
+        ><b>↺</b> цель не достигнута / шаг неверен → Reflection → новый
+        план</span
+      >
+      <span><b>✓</b> цель достигнута → ответ пользователю</span>
+      <span><b>Память:</b> план, наблюдения, история, skills — над циклом</span>
+      <span
+        ><b>Human-in-the-loop:</b> человек может дать план, валидировать его или
+        выполнить рискованный шаг</span
+      >
+    </div>
+  </div>
+
+  <h3 class="block-title">Компоненты агента: варианты и правила</h3>
+  <div class="table-wrap">
+    <table class="cmp">
+      <thead>
+        <tr>
+          <th>Компонент</th>
+          <th>Что делает</th>
+          <th>Варианты</th>
+          <th>Риски / правила</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>Planner</td>
+          <td>Декомпозирует задачу в план; выбирает путь к цели.</td>
+          <td>
+            Список функций; шаги на естественном языке + translator;
+            иерархическое планирование; больше примеров / сильная модель /
+            fine-tune.
+          </td>
+          <td>
+            Невалидный инструмент, неверные параметры или значения, goal failure
+            (не тот город, превышен бюджет), дедлайн. План валидировать до
+            выполнения.
+          </td>
+        </tr>
+        <tr>
+          <td>Plan validator</td>
+          <td>Проверяет план до исполнения.</td>
+          <td>
+            Эвристики (неизвестный инструмент, &gt;X шагов); AI judge; отдельный
+            агент; человек.
+          </td>
+          <td>
+            «Здравый смысл» плана — не гарантия; оценка должна быть явной и
+            логируемой.
+          </td>
+        </tr>
+        <tr>
+          <td>Executor / function calling</td>
+          <td>Вызывает инструменты с аргументами и возвращает наблюдения.</td>
+          <td>
+            <code>tool_choice</code>: auto / required / none; набор tools под
+            запрос; structured args; retries; sandbox.
+          </td>
+          <td>
+            Модель часто угадывает параметры и значения. Показывать и проверять
+            args; логировать вызовы и выводы; не доверять выводу инструмента.
+          </td>
+        </tr>
+        <tr>
+          <td>Reflection</td>
+          <td>Оценивает план/шаг/результат и предлагает исправление.</td>
+          <td>
+            Проверять после запроса, плана, каждого шага и в конце.
+            Self-critique; отдельный evaluator/critic; <b>ReAct</b> (Thought →
+            Act → Observation); <b>Reflexion</b> (evaluator + self-reflection →
+            новая trajectory).
+          </td>
+          <td>
+            Дополнительные токены, latency, стоимость; ложное «готово»; длинные
+            примеры и reasoning съедают контекст. Reflection не обязателен, но
+            сильно повышает шансы успеха.
+          </td>
+        </tr>
+        <tr>
+          <td>Tools / inventory</td>
+          <td>Определяет, что агент вообще может делать.</td>
+          <td>
+            Knowledge augmentation, capability extension, write actions; skill
+            library (Voyager); объединение частых пар tools (Chameleon tool
+            transition).
+          </td>
+          <td>
+            Больше tools ≠ лучше. Ablation study, распределение вызовов, анализ
+            ошибок; сложный tool упростить или заменить; описания и примеры
+            критичны. Набор зависит от задачи и модели.
+          </td>
+        </tr>
+        <tr>
+          <td>Control flow</td>
+          <td>Задаёт порядок выполнения шагов.</td>
+          <td>
+            Sequential, parallel, if/else, for loop; план может быть
+            иерархическим.
+          </td>
+          <td>
+            Нелинейные планы сложнее генерировать и транслировать в команды;
+            проверять поддержку в framework; parallel снижает latency.
+          </td>
+        </tr>
+        <tr>
+          <td>Memory</td>
+          <td>Хранит план, наблюдения, историю, skills.</td>
+          <td>
+            Internal / short-term / long-term; add/delete/summarize/reflect.
+          </td>
+          <td>
+            Переполнение контекста, противоречия, приватность; подробнее — в
+            следующем блоке.
+          </td>
+        </tr>
+        <tr>
+          <td>Human-in-the-loop / guardrails</td>
+          <td>Ограничивает автономию и последствия действий.</td>
+          <td>
+            Read-only vs write; allowlist; подтверждение; sandbox; аудит;
+            уровень автономии по действиям.
+          </td>
+          <td>
+            Prompt injection через retrieved-текст и tool output, эксфильтрация
+            данных, необратимые действия. Автономию выдавать по действиям, а не
+            «агенту целиком».
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3 class="block-title">Инструменты: три категории</h3>
+  <div class="tool-grid">
+    <div class="tool-card">
+      <h4>Knowledge augmentation</h4>
+      <p class="tool-sub">Контекст и знания, которых нет в весах модели.</p>
+      <ul>
+        <li>Text / image retriever, SQL executor</li>
+        <li>Web browsing: search API, news API, GitHub, X, LinkedIn, Reddit</li>
+        <li>Внутренние: people search, inventory API, Slack, email reader</li>
+      </ul>
+      <p class="risk">
+        <b>Риск:</b> устаревшие или неавторитетные источники; интернет —
+        недоверенная среда; «свежесть» не равна «правде».
+      </p>
+    </div>
+    <div class="tool-card cap">
+      <h4>Capability extension</h4>
+      <p class="tool-sub">Закрывают слабые места модели без переобучения.</p>
+      <ul>
+        <li>Калькулятор, конвертеры единиц/валют/часовых поясов, переводчик</li>
+        <li>Code interpreter: писать, запускать и анализировать код</li>
+        <li>
+          OCR, image captioner, transcription, text-to-image, LaTeX/browser
+        </li>
+      </ul>
+      <p class="risk">
+        <b>Риск:</b> code injection при исполнении кода; sandbox обязателен.
+        Инструмент должен быть проще, чем навык, который он заменяет.
+      </p>
+    </div>
+    <div class="tool-card write">
+      <h4>Write actions</h4>
+      <p class="tool-sub">Меняют среду: БД, почта, платежи, заказы.</p>
+      <ul>
+        <li>Отправка email и ответов, обновление CRM</li>
+        <li>INSERT / UPDATE / DELETE в БД</li>
+        <li>Банковский перевод, оформление заказа</li>
+      </ul>
+      <p class="risk">
+        <b>Риск:</b> необратимые последствия и манипуляции. Только allowlist,
+        подтверждение человеком для рискованных операций, аудит и минимальные
+        права.
+      </p>
+    </div>
+  </div>
+  <p class="table-note">
+    <b>Сколько tools:</b> разброс огромный — Toolformer (fine-tune GPT-J)
+    использует 5 tools, Chameleon — 13, Gorilla выбирает правильный API-вызов
+    среди 1 645 APIs. Разные задачи и разные модели предпочитают разные tools;
+    больше — не значит лучше.
+  </p>
+
+  <div class="stats">
+    <div class="stat">
+      <div class="big">0.95¹⁰ ≈ 60%</div>
+      <p>
+        Compound mistakes: если точность 95% на шаг, за 10 шагов остаётся ≈60%.
+      </p>
+    </div>
+    <div class="stat">
+      <div class="big">0.95¹⁰⁰ ≈ 0.6%</div>
+      <p>
+        За 100 шагов тот же агент почти наверняка где-то ошибётся. Отсюда —
+        сильные модели, валидация, лимиты шагов.
+      </p>
+    </div>
+    <div class="stat">
+      <div class="big">13 tools → +11.37%</div>
+      <p>
+        Chameleon (GPT-4 + 13 tools) на ScienceQA; +17% на TabMWP (табличные
+        математические задачи).
+      </p>
+    </div>
+  </div>
+
+  <div class="grid-2" style="margin-top: 13px">
+    <div class="subcard">
+      <h4>Планирование: что важно помнить</h4>
+      <ul class="list violet">
+        <li>
+          <b>План — дорожная карта,</b> а не «поток сознания». Планирование —
+          задача поиска: перебрать варианты, предсказать результат, выбрать
+          лучший; возможен backtracking.
+        </li>
+        <li>
+          <b>Порядок шагов имеет значение:</b> «Сколько компаний без выручки
+          привлекли ≥$1B?» — сначала отфильтровать редкое условие (≥$1B), потом
+          проверять выручку, а не наоборот.
+        </li>
+        <li>
+          <b>Детальный план</b> труднее сгенерировать, но легче исполнить;
+          <b>высокоуровневый</b> — наоборот. Иерархия: квартальный → месячный →
+          недельный.
+        </li>
+        <li>
+          <b>Имена функций vs естественный язык:</b> имена функций ломаются при
+          переименовании tools и плохо переиспользуются; естественный язык
+          устойчивее, но нужен translator в исполняемые команды.
+        </li>
+        <li>
+          <b>LLM-планировщики спорны:</b> LeCun и Kambhampati сомневаются в
+          истинном планировании авторегрессионных LLM; Hao et al. предлагают
+          «LLM как world model + поиск». Практика: валидируй планы, ограничивай
+          шаги, добавляй поиск/состояние.
+        </li>
+        <li>
+          <b>RL-планировщик vs FM-планировщик:</b> в RL план учится через RL
+          (долго и дорого); в FM-агенте planner — сама модель, её настраивают
+          prompt’ом или fine-tuning. В долгосрочной перспективе подходы,
+          вероятно, сольются.
+        </li>
+      </ul>
+    </div>
+    <div class="stack">
+      <div class="subcard">
+        <h4>Function calling: минимум, который нужно знать</h4>
+        <ul class="list violet">
+          <li>
+            <b>Объяви tools:</b> имя/точка входа, параметры, документация (что
+            делает и что нужно на входе).
+          </li>
+          <li>
+            <b>Ограничь набор на запрос;</b> режимы: <code>required</code> —
+            хотя бы один tool, <code>none</code> — без tools,
+            <code>auto</code> — решает модель.
+          </li>
+          <li>
+            <b>Проверяй аргументы:</b> модель может вызвать валидный tool с
+            невалидными параметрами или неверными значениями. Ответственность за
+            проверку — на системе, не на модели.
+          </li>
+        </ul>
+      </div>
+      <div class="subcard">
+        <h4>Почему нужны сильные модели и контроль</h4>
+        <p class="small muted" style="margin-bottom: 6px">
+          Агенты обычно требуют более мощных моделей и более строгих guardrails,
+          чем одиночный вызов LLM.
+        </p>
+        <ul class="list violet">
+          <li>
+            <b>Compound mistakes:</b> точность падает мультипликативно с числом
+            шагов.
+          </li>
+          <li>
+            <b>Higher stakes:</b> доступ к tools → более серьёзные последствия
+            ошибки.
+          </li>
+          <li>
+            <b>Экономика:</b> автономный агент может сэкономить человеческие
+            часы, но время и стоимость его работы должны быть оправданы.
+          </li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+<section id="memory" class="panel">
+  <div class="sec-head">
+    <span class="kicker blue">Memory</span>
+    <h2>Память: три механизма и управление контекстом</h2>
+    <p class="sec-sub">
+      RAG и агенты работают с информацией, которая часто превышает context
+      limit. Память решает, что хранить в весах, что — в контексте, а что — во
+      внешнем хранилище.
+    </p>
+  </div>
+  <div class="table-wrap">
+    <table class="cmp">
+      <thead>
+        <tr>
+          <th>Слой</th>
+          <th>Где живёт</th>
+          <th>Время жизни</th>
+          <th>Как обновлять</th>
+          <th>Что туда класть</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>Internal knowledge</td>
+          <td>Веса модели</td>
+          <td>До обновления/переобучения модели</td>
+          <td>Training / fine-tuning</td>
+          <td>
+            Знания, нужные во всех задачах; стиль, общие факты, базовые навыки.
+          </td>
+        </tr>
+        <tr>
+          <td>Short-term memory</td>
+          <td>Context window</td>
+          <td>В рамках задачи/сессии; не сохраняется между задачами</td>
+          <td>Добавить, обрезать, суммаризировать, вытеснить</td>
+          <td>
+            Сообщения диалога, retrieved chunks, план, наблюдения, tool outputs
+            — самое важное для текущей задачи.
+          </td>
+        </tr>
+        <tr>
+          <td>Long-term memory</td>
+          <td>Внешнее хранилище: БД, vector DB, файлы, RAG</td>
+          <td>Между задачами; можно удалить без изменения модели</td>
+          <td>Add / delete / summarize / merge / retrieve</td>
+          <td>
+            Редко нужные, но важные знания; история и предпочтения пользователя;
+            корпоративные документы.
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="grid-2" style="margin-top: 13px">
+    <div class="subcard">
+      <h4>Куда что класть</h4>
+      <ul class="list violet">
+        <li>
+          <b>Нужно всегда и многим задачам</b> → в веса (training /
+          fine-tuning).
+        </li>
+        <li>
+          <b>Нужно иногда / часто меняется / должно удаляться</b> → long-term
+          memory (RAG).
+        </li>
+        <li><b>Нужно прямо сейчас</b> → short-term memory (контекст).</li>
+        <li>
+          <b>Бюджет:</b> если 30% контекста зарезервировано под long-term
+          retrieval, short-term получает максимум 70%. При превышении порога
+          излишек уходит в long-term.
+        </li>
+        <li>
+          <b>Retrieval из long-term memory</b> — это RAG-подобный поиск;
+          <b>memory management</b> — это add/delete и стратегии вытеснения.
+        </li>
+      </ul>
+    </div>
+    <div class="subcard">
+      <h4>Стратегии управления</h4>
+      <ul class="list violet">
+        <li>
+          <b>FIFO / скользящее окно:</b> удаляем самые старые сообщения или
+          держим N последних сообщений/токенов. Просто, но можно потерять цель,
+          сформулированную в начале разговора.
+        </li>
+        <li>
+          <b>Summarization:</b> сжимаем историю; можно добавить отслеживание
+          named entities. Bae et al. (2022): classifier решает, включать в новую
+          memory предложение из summary, из старой memory, оба или ни одного.
+        </li>
+        <li>
+          <b>Reflection-based (Liu et al., 2023):</b> после действия агент
+          оценивает новую информацию и решает — вставить, объединить или
+          заменить старую. Противоречия: оставить новое, спросить AI judge или
+          сохранить обе перспективы — зависит от use case.
+        </li>
+        <li>
+          <b>Usage-based eviction</b> (например, LFU) сложнее: нужно знать,
+          когда именно информация использовалась моделью.
+        </li>
+      </ul>
+    </div>
+  </div>
+  <div class="callout blue" style="margin-top: 12px">
+    <b>Зачем памяти быть:</b> (1) управлять переполнением контекста в длинной
+    сессии; (2) помнить историю и предпочтения между сессиями; (3) поддерживать
+    consistency ответов; (4) сохранять структурную целостность данных —
+    например, хранить leads в Excel-таблице или очередь действий, а не только
+    как текст в промпте. Люди устроены похоже: internal — как дыхание,
+    short-term — имя нового знакомого, long-term — книги, заметки и компьютер.
+  </div>
+</section>
+<section id="agents-eval" class="panel">
+  <div class="sec-head">
+    <span class="kicker violet">Agent evaluation</span>
+    <h2>Failure modes агентов и что измерять</h2>
+    <p class="sec-sub">
+      Оценка — это обнаружение отказов. Сначала определи failure modes, потом
+      измеряй, как часто каждый из них происходит. Ошибки планирования,
+      инструментов и эффективности — разные вещи.
+    </p>
+  </div>
+  <div class="table-wrap">
+    <table class="cmp">
+      <thead>
+        <tr>
+          <th>Контур</th>
+          <th>Типичные отказы</th>
+          <th>Что измерять / как ловить</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>Planning</td>
+          <td>
+            <b>Invalid tool</b> (нет в inventory);
+            <b>valid tool, invalid params</b> (не то число аргументов);
+            <b>valid tool, wrong values</b> (120 вместо 100 lbs);
+            <b>goal failure</b> (не тот город, превышен бюджет); пропущенный
+            дедлайн; ложное «готово» из-за ошибки reflection.
+          </td>
+          <td>
+            Golden-набор пар <code>(task, tool inventory)</code>; генерировать K
+            планов на задачу. Метрики: % валидных планов; сколько планов в
+            среднем до первого валидного; % валидных tool calls; частота invalid
+            tools / invalid params / wrong values. Анализ по типам задач и
+            tools.
+          </td>
+        </tr>
+        <tr>
+          <td>Tool failures</td>
+          <td>
+            Правильный tool вернул неправильный результат (captioner, SQL
+            generator); ошибка translator при переводе high-level плана в
+            команды; у агента просто нет нужного tool.
+          </td>
+          <td>
+            Тестировать каждый tool отдельно; всегда логировать tool calls и
+            outputs; бенчмарк для translator; при системных провалах в домене —
+            искать missing tools у экспертов.
+          </td>
+        </tr>
+        <tr>
+          <td>Efficiency</td>
+          <td>
+            План валиден, но агент делает лишние шаги, вызывает
+            дорогие/медленные tools, долго идёт к цели.
+          </td>
+          <td>
+            Шагов на задачу; стоимость ($) на задачу; время на действие; самые
+            долгие/дорогие действия. Сравнивать с baseline (человек или другой
+            агент), помня, что люди и AI по-разному «эффективны» (например, 100
+            веб-страниц — много для человека, но тривиально для AI).
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="table-note">
+    <b>Бенчмарки и ориентиры:</b> Berkeley Function Calling Leaderboard,
+    AgentOps evaluation harness, TravelPlanner, а также собственный benchmark из
+    репозитория книги. <b>Reflection:</b> ReAct чередует reasoning и действия;
+    Reflexion разделяет evaluator и self-reflection и предлагает новую
+    trajectory после неудачи. Оба подхода добавляют latency и стоимость, но
+    могут заметно повышать успех.
+  </p>
+</section>
+<section id="eval" class="panel">
+  <div class="sec-head">
+    <span class="kicker blue">Evaluation</span>
+    <h2>Оценка RAG: метрики и контур обратной связи</h2>
+    <p class="sec-sub">
+      Оценивай покомпонентно и end-to-end. Retrieval может быть идеальным, а
+      ответ — плохим из-за генератора; и наоборот.
+    </p>
+  </div>
+  <div class="grid-2">
+    <div class="subcard">
+      <h4>Retrieval-метрики</h4>
+      <ul class="list">
+        <li>
+          <b>Context precision</b> (context relevance): из всех полученных
+          документов — какая доля релевантна запросу? Легко считать AI judge; в
+          продакшене часто есть только она.
+        </li>
+        <li>
+          <b>Context recall:</b> из всех релевантных документов — какую долю мы
+          получили? Нужно разметить все документы базы для запроса — дорого.
+        </li>
+        <li>
+          <b>Ранжирование:</b> NDCG, MAP, MRR — если важно, чтобы релевантные
+          документы шли первыми.
+        </li>
+        <li>
+          <b>Golden set:</b> запросы + документы с метками релевантности;
+          аннотируют люди или AI judges. Без него изменения в retrieval —
+          гадание.
+        </li>
+      </ul>
+    </div>
+    <div class="subcard">
+      <h4>Embeddings, ANN и IR</h4>
+      <ul class="list">
+        <li>
+          <b>Embeddings:</b> похожие документы должны иметь близкие векторы;
+          оценивай независимо и на доменных задачах. <b>MTEB</b> — бенчмарк для
+          retrieval, classification, clustering и др.
+        </li>
+        <li>
+          <b>ANN:</b> recall, QPS, build time, index size (ANN-Benchmarks);
+          отдельно проверяй latency и масштабируемость.
+        </li>
+        <li>
+          <b>IR-харнесс:</b> <b>BEIR</b> поддерживает 14 распространённых
+          retrieval-бенчмарков.
+        </li>
+        <li>
+          <b>Retriever в контексте системы:</b> хорош, если помогает системе
+          генерировать качественные ответы; смотри и на end-to-end метрики.
+        </li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="grid-2" style="margin-top: 12px">
+    <div class="subcard">
+      <h4>End-to-end и стоимость</h4>
+      <ul class="list">
+        <li>
+          <b>Качество ответа:</b> correctness, groundedness / faithfulness
+          (опора на источники), точность цитат, abstention / отказ, полнота.
+        </li>
+        <li>
+          <b>Операционные метрики:</b> latency (генерация длинного ответа часто
+          доминирует, но embedding + vector search добавляют своё), стоимость,
+          доля отказов, безопасность.
+        </li>
+        <li>
+          <b>Деньги:</b> расходы на vector database могут составлять 1/5 или
+          даже половину расходов на model APIs; генерация embeddings тоже стоит
+          денег, особенно если данные часто меняются. Учитывай это при выборе
+          архитектуры.
+        </li>
+        <li>
+          <b>Онлайн:</b> A/B, feedback, трассировки, drift и алерты; офлайн —
+          golden set + AI judges + люди.
+        </li>
+      </ul>
+    </div>
+    <div class="subcard">
+      <h4>Чек-лист выбора retrieval-решения</h4>
+      <ul class="list">
+        <li>
+          Какие механизмы retrieval и hybrid search поддерживаются? Какие
+          embedding-модели и ANN-алгоритмы?
+        </li>
+        <li>
+          Масштаб: хранение и query traffic; выдерживает ли ваши traffic
+          patterns?
+        </li>
+        <li>
+          Скорость индексации, batch add/delete, latency разных алгоритмов.
+        </li>
+        <li>
+          Ценообразование managed-решения: по документам/векторам или по
+          запросам?
+        </li>
+        <li>
+          Enterprise-функции: access control, compliance, разделение data plane
+          и control plane.
+        </li>
+      </ul>
+    </div>
+  </div>
+  <div class="callout" style="margin-top: 12px">
+    <b>Главная мысль оценки:</b> «хороший ответ» без замера retrieval,
+    embeddings и E2E — случайность. Начни с golden set из 30–50 реальных
+    запросов, разметь релевантные документы (люди + AI judge), зафиксируй
+    метрики и версионируй всё, что меняешь: chunking, embedding-модель, k,
+    reranker, промпт.
+  </div>
+</section>
+<section id="checklist" class="panel">
+  <div class="sec-head">
+    <span class="kicker">Внедрение</span>
+    <h2>Чек-лист: RAG и агент «по правилам»</h2>
+    <p class="sec-sub">
+      Пройди по пунктам перед запуском и при каждом существенном изменении.
+    </p>
+  </div>
+  <ul class="checklist">
+    <li>
+      <b>Источники и права:</b> описаны владельцы данных, freshness, ACL и
+      PII-политика; права применяются до retrieval.
+    </li>
+    <li>
+      <b>Парсинг:</b> структура (заголовки, таблицы, код) сохраняется;
+      метаданные и версии источников пишутся.
+    </li>
+    <li>
+      <b>Chunking:</b> стратегия и overlap выбраны; размер ≤ лимитов
+      embedding-модели и генератора; конфиг версионируется.
+    </li>
+    <li>
+      <b>Обогащение:</b> chunk понятен вне документа — есть заголовок/секция,
+      сущности, при необходимости вопросы и situating-контекст.
+    </li>
+    <li>
+      <b>Индекс:</b> lexical + dense (или осознанно один канал); одна
+      embedding-модель на index/query; ANN выбрана по recall/QPS/памяти.
+    </li>
+    <li>
+      <b>Online-запрос:</b> rewrite неоднозначных запросов, роутинг (RAG / SQL /
+      web / отказ), intent-классификатор, фильтры по ACL/дате.
+    </li>
+    <li>
+      <b>Retrieval + rerank:</b> hybrid/RRF или каскад; pre-filter по правам;
+      reranker; отбор под бюджет токенов.
+    </li>
+    <li>
+      <b>Контекст:</b> source IDs и цитаты, порядок документов, разрешение
+      конфликтов, запас под ответ; full-context — только осознанно и по eval.
+    </li>
+    <li>
+      <b>Generator:</b> промпт «только по контексту», цитирование, abstain при
+      недостатке данных, structured output там, где нужно.
+    </li>
+    <li>
+      <b>Verify:</b> groundedness/citation check; repair / re-retrieve;
+      эскалация человеку; логирование ответа и проверки.
+    </li>
+    <li>
+      <b>Eval:</b> golden set, retrieval-метрики (precision/recall, NDCG/MRR),
+      embedding/ANN-метрики, E2E (correctness, groundedness, citations, latency,
+      cost).
+    </li>
+    <li>
+      <b>Эксплуатация:</b> обновление/удаление/переиндексация, ACL sync, TTL,
+      версии; мониторинг свежести и стоимости.
+    </li>
+    <li>
+      <b>Агент:</b> план → валидация → выполнение → рефлексия; лимиты
+      шагов/стоимости/времени; intent-классификатор и IRRELEVANT.
+    </li>
+    <li>
+      <b>Tools:</b> минимальный достаточный набор, понятные описания, проверка
+      аргументов, ablation study, skill library/объединение частых tools.
+    </li>
+    <li>
+      <b>Безопасность:</b> read-only vs write, allowlist, подтверждение,
+      sandbox, аудит, защита от prompt injection и эксфильтрации.
+    </li>
+    <li>
+      <b>Память:</b> бюджет long-term/short-term, стратегия вытеснения (FIFO →
+      summary → reflection), обработка противоречий, приватность.
+    </li>
+    <li>
+      <b>Метрики агента:</b> % валидных планов, планов до первого валидного,
+      валидных tool calls, goal success, шаги, стоимость, latency; сравнение с
+      baseline.
+    </li>
+  </ul>
+  <div class="callout rose" style="margin-top: 12px">
+    <b>Последнее правило:</b> RAG и агенты — это prompt-based методы: они меняют
+    вход модели, а не её веса. Если не хватает не информации, а стабильного
+    стиля/формата/навыка — это уже разговор про fine-tuning (следующий раздел).
+    И то и другое сочетается: RAG даёт знания, fine-tuning — поведение.
+  </div>
+</section>

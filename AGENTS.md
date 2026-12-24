@@ -27,6 +27,8 @@ must already be running).
 - npm run build  - production build
 - npm run start  - run the production build
 - npm run lint   - ESLint (broken on Next 16, see Pitfalls)
+- npm run notes:import -- <path-to-html> <slug>  - import a rich HTML cheatsheet
+  into content/notes/<slug>/ (see content/notes/README.md)
 - From workspace root: `npm run dev` (all stack) or `npm run dev:frontend` (frontend only)
 
 ## Docker
@@ -39,22 +41,35 @@ must already be running).
 src/app/            - App Router routes
   layout.js         - root layout: Header + Footer, SEO metadata, OpenGraph, icons
   page.tsx          - redesigned home page (Hero, Focus, SelectedWork, Approach, Stack, Experience, Foundations, ConnectCta)
+  notes/            - Notes library (/notes) + reader (/notes/[slug]); server components
+                      + client search components
   wishes/           - wishes page (full CRUD, filters, sorting, pagination)
   chat/             - AI chat page
   ai-analytics/     - public AI analytics page (summary metrics + request logs)
   actions/          - Server Actions (wishes.ts)
   not-found.js      - 404
 src/components/     - Header, Footer, Home/*, Chat, Wishes, AiAnalytics/*, Pagination,
-                      UI/BackendUnavailable, WeatherWidget (client: Open-Meteo for Kyiv,
-                      WeatherCard, lib/weather.ts)
+                      UI/BackendUnavailable, WeatherWidget, Notes/*
+                      (client: Open-Meteo for Kyiv, WeatherCard, lib/weather.ts)
+src/components/Notes/- NoteLibrary, NoteCard, NoteLibrarySkeleton (client components;
+                       NoteToc/NoteProgress/ReaderSkeleton are legacy and no longer
+                       rendered by the reader)
 src/lib/            - api.ts (backend fetch client), weather.ts (Open-Meteo + Kyiv fallback),
-                      wishes.ts, ai-chat.ts, ai-analytics.ts, error-message.ts
-src/types/          - api.ts (Paginated, Wish), ai.ts (chat + analytics)
-src/styles/         - globals.css (Tailwind + reset + autofill styles)
+                      wishes.ts, ai-chat.ts, ai-analytics.ts, error-message.ts,
+                      notes.ts (notes library: read/list/search/prev-next)
+src/types/          - api.ts (Paginated, Wish), ai.ts (chat + analytics),
+                      notes.ts (Note, NoteMeta, SearchIndexEntry, SearchResult)
+src/styles/         - globals.css (Tailwind + reset + autofill styles),
+                      note-content.css (dark-theme adapter for cheatsheet HTML)
 src/fonts/          - custom .otf fonts: Avenir-Regular, MAZIUS-Italic, NeutralFace-Bold
+content/notes/<slug>/- note content: meta.json (+ toc labels) + content.html
+                       (sections + note footer div, inline SVG diagrams kept)
+public/notes/<slug>/- legacy extracted SVG diagrams from the previous import
 public/assets/svg/  - technology icons
 public/assets/img/  - project preview images
 public/             - favicons, logo.png, robots.txt
+scripts/            - import-note.ts (imports a rich HTML cheatsheet into
+                      content/notes/<slug>/)
 
 ## External backend and environment
 - NestJS backend in `../backend-portfolio-nest.js`, global prefix /api. Local URL: http://localhost:3002/api
@@ -126,6 +141,20 @@ public/             - favicons, logo.png, robots.txt
 - Imports inside src use the @/... alias.
 - UI copy and code comments are in English.
 - next.config.mjs: remotePatterns allow any https host; cache headers for /assets and /api.
+- Notes (`/notes`): content is static files under `content/notes/<slug>/` (meta.json +
+  content.html) with inline SVG diagrams kept inside content.html. No backend or DB.
+  Add notes via `npm run notes:import -- <html> <slug>`; read via `src/lib/notes.ts`
+  (server-only). Navigate via Header/Footer ("Notes").
+  - `/notes` — library with client-side search and grouping by book/chapter.
+  - `/notes/[slug]` — reader mirroring the source cheatsheet structure exactly:
+    `header.hero` (kicker, title, lead, tag chips) → sticky horizontal `nav.toc`
+    (labels from `meta.toc`) → `section` panels from content.html (including inline
+    SVG `figure.diagram` + `figcaption`) → `div.footer` at the end. Styled by
+    `src/styles/note-content.css` (scoped under `.note-page`) in the site's dark
+    theme (Avenir-Regular / MAZIUS-Italic / mono, ink/surface/line/accent palette).
+    No sidebar TOC, progress bar, intro text or prev/next.
+  - Section anchors use the `id` on each `<section>` in content.html
+    (e.g. `/notes/rag-agents#retrieval`).
 
 ## Pitfalls and important nuances
 - Never use Cyrillic characters in file, folder or variable names. The Card component folder and a

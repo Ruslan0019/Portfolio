@@ -7,10 +7,12 @@
     "build": "next build",
     "start": "next start",
     "lint": "next lint",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "notes:import": "node --experimental-strip-types scripts/import-note.ts"
   },
   "dependencies": {
     "next": "^16.1.6",
+    "node-html-parser": "^9.0.22",
     "react": "^18",
     "react-dom": "^18",
     "react-hook-form": "^7.71.2",
