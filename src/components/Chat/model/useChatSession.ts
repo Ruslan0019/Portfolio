@@ -4,14 +4,15 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import {
   CHAT_MAX_INPUT_CHARS,
   CHAT_MODEL_STORAGE_KEY,
-  CHAT_STORAGE_KEY,
   ChatApiError,
   chatErrorMessage,
   createClientMessageId,
   fetchAiModels,
   fetchChatHistory,
+  fetchConversationsList,
   isAbortError,
   streamChat,
+  type ConversationItem,
 } from "@/lib/ai-chat";
 import type { AiModelInfo, ChatUiMessage } from "@/types/ai";
 import {
@@ -61,11 +62,18 @@ export function useChatSession({
   const [activeModel, setActiveModel] = useState<AiModelInfo | null>(null);
   const [fallbackNotice, setFallbackNotice] = useState<string | null>(null);
 
+  const [conversations, setConversations] = useState<ConversationItem[]>([]);
+  const [conversationsLoading, setConversationsLoading] = useState(false);
+  const [conversationsError, setConversationsError] = useState<string | null>(
+    null,
+  );
+
   const mountedRef = useRef(true);
   const hydratedRef = useRef(false);
   const abortRef = useRef<AbortController | null>(null);
   const historyAbortRef = useRef<AbortController | null>(null);
   const modelsAbortRef = useRef<AbortController | null>(null);
+  const conversationsAbortRef = useRef<AbortController | null>(null);
   const conversationIdRef = useRef<string | null>(null);
   const assistantIdRef = useRef<string | null>(null);
   const receivedDeltaRef = useRef(false);
@@ -87,16 +95,6 @@ export function useChatSession({
   const rememberConversation = useCallback((id: string | null) => {
     conversationIdRef.current = id;
     setConversationId(id);
-
-    try {
-      if (id) {
-        window.localStorage.setItem(CHAT_STORAGE_KEY, id);
-      } else {
-        window.localStorage.removeItem(CHAT_STORAGE_KEY);
-      }
-    } catch {
-      // localStorage may be unavailable in private mode.
-    }
   }, []);
 
   const rememberModel = useCallback((model: AiModelInfo | null) => {
@@ -175,8 +173,44 @@ export function useChatSession({
     }
   }, [rememberModel]);
 
+  const refreshConversations = useCallback(async () => {
+    conversationsAbortRef.current?.abort();
+
+    const controller = new AbortController();
+    conversationsAbortRef.current = controller;
+
+    setConversationsLoading(true);
+    setConversationsError(null);
+
+    try {
+      const items = await fetchConversationsList(50, controller.signal);
+
+      if (!mountedRef.current || controller.signal.aborted) return;
+
+      setConversations(items);
+    } catch (error) {
+      if (
+        !mountedRef.current ||
+        controller.signal.aborted ||
+        isAbortError(error)
+      ) {
+        return;
+      }
+
+      setConversationsError(chatErrorMessage(error));
+    } finally {
+      if (conversationsAbortRef.current === controller) {
+        conversationsAbortRef.current = null;
+
+        if (mountedRef.current) {
+          setConversationsLoading(false);
+        }
+      }
+    }
+  }, []);
+
   const loadHistory = useCallback(
-    async (storedId: string) => {
+    async (targetId: string) => {
       historyAbortRef.current?.abort();
 
       const controller = new AbortController();
@@ -186,7 +220,7 @@ export function useChatSession({
       setHistoryError(null);
 
       try {
-        const history = await fetchChatHistory(storedId, controller.signal);
+        const history = await fetchChatHistory(targetId, controller.signal);
 
         if (!mountedRef.current || controller.signal.aborted) return;
 
@@ -207,17 +241,22 @@ export function useChatSession({
         ) {
           rememberConversation(null);
           setMessages([]);
+          void refreshConversations();
           return;
         }
 
         setHistoryError(chatErrorMessage(error));
       } finally {
-        if (mountedRef.current && !controller.signal.aborted) {
+        if (
+          historyAbortRef.current === controller &&
+          mountedRef.current &&
+          !controller.signal.aborted
+        ) {
           setHydrating(false);
         }
       }
     },
-    [rememberConversation],
+    [refreshConversations, rememberConversation],
   );
 
   const ensureHydrated = useCallback(() => {
@@ -228,26 +267,9 @@ export function useChatSession({
       void loadModels();
     }
 
-    if (hydratedRef.current) return;
-
     hydratedRef.current = true;
-
-    let stored: string | null = null;
-
-    try {
-      stored = window.localStorage.getItem(CHAT_STORAGE_KEY);
-    } catch {
-      stored = null;
-    }
-
-    if (stored) {
-      conversationIdRef.current = stored;
-      setConversationId(stored);
-      void loadHistory(stored);
-    } else {
-      setHydrating(false);
-    }
-  }, [loadHistory, loadModels]);
+    setHydrating(false);
+  }, [loadModels]);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -261,6 +283,7 @@ export function useChatSession({
       abortRef.current?.abort();
       historyAbortRef.current?.abort();
       modelsAbortRef.current?.abort();
+      conversationsAbortRef.current?.abort();
     };
   }, [autoHydrate, ensureHydrated]);
 
@@ -349,6 +372,7 @@ export function useChatSession({
             setMessages((previous) =>
               applyMeta(previous, localUserId, userMessage),
             );
+            void refreshConversations();
           },
           onModel: ({ model, fallback }) => {
             if (!isActive()) return;
@@ -397,6 +421,7 @@ export function useChatSession({
             );
             setFailedSend(null);
             setChatError(null);
+            void refreshConversations();
           },
         },
         controller.signal,
@@ -500,21 +525,12 @@ export function useChatSession({
     );
   }
 
-  function newChat(): void {
-    if (
-      messages.length > 0 &&
-      !window.confirm(
-        "Start a new conversation? The current chat will be closed in this window.",
-      )
-    ) {
-      return;
-    }
-
+  const newChat = useCallback(() => {
     abortRef.current?.abort();
     abortRef.current = null;
     historyAbortRef.current?.abort();
+    historyAbortRef.current = null;
     assistantIdRef.current = null;
-    conversationIdRef.current = null;
 
     setMessages([]);
     setActiveTool(null);
@@ -528,26 +544,43 @@ export function useChatSession({
     rememberConversation(null);
 
     hydratedRef.current = true;
-  }
+  }, [rememberConversation]);
+
+  const openConversation = useCallback(
+    (targetId: string) => {
+      if (targetId === conversationIdRef.current) return;
+
+      abortRef.current?.abort();
+      abortRef.current = null;
+      historyAbortRef.current?.abort();
+      historyAbortRef.current = null;
+      assistantIdRef.current = null;
+
+      setActiveTool(null);
+      setStatus("idle");
+      setChatError(null);
+      setHistoryError(null);
+      setFailedSend(null);
+      setCooldownUntil(null);
+      setFallbackNotice(null);
+      setHydrating(true);
+      setMessages([]);
+      rememberConversation(targetId);
+      void loadHistory(targetId);
+    },
+    [loadHistory, rememberConversation],
+  );
 
   function retryHistory(): void {
-    const stored =
-      conversationIdRef.current ??
-      (() => {
-        try {
-          return window.localStorage.getItem(CHAT_STORAGE_KEY);
-        } catch {
-          return null;
-        }
-      })();
+    const current = conversationIdRef.current;
 
-    if (!stored) {
+    if (!current) {
       setHistoryError(null);
       setHydrating(false);
       return;
     }
 
-    void loadHistory(stored);
+    void loadHistory(current);
   }
 
   function dismissHistoryError(): void {
@@ -596,6 +629,11 @@ export function useChatSession({
     selectedModel,
     activeModel,
     fallbackNotice,
+    conversations,
+    conversationsLoading,
+    conversationsError,
+    refreshConversations,
+    openConversation,
     ensureHydrated,
     send,
     retry,

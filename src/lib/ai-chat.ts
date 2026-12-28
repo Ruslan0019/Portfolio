@@ -12,9 +12,6 @@ import type {
 /** Matches `CHAT_MAX_INPUT_CHARS` on the backend. */
 export const CHAT_MAX_INPUT_CHARS = 4000;
 
-/** localStorage key for restoring the last conversation. */
-export const CHAT_STORAGE_KEY = "portfolio:ai-chat:conversationId";
-
 /** localStorage key for restoring the preferred chat model. */
 export const CHAT_MODEL_STORAGE_KEY = "portfolio:ai-chat:model";
 
@@ -195,6 +192,45 @@ export function createClientMessageId(): string {
     hex.slice(16, 20),
     hex.slice(20),
   ].join("-");
+}
+
+export interface ConversationItem {
+  id: string;
+  title: string;
+  preview: string;
+  createdAt: string;
+  updatedAt: string;
+  lastMessageAt: string;
+}
+
+/** Fetches the list of recent conversations for the sidebar. */
+export async function fetchConversationsList(
+  limit = 50,
+  signal?: AbortSignal,
+): Promise<ConversationItem[]> {
+  let response: Response;
+
+  try {
+    response = await fetch(
+      `${getChatApiBase()}/api/ai/conversations?limit=${limit}`,
+      {
+        method: "GET",
+        headers: { Accept: "application/json" },
+        cache: "no-store",
+        signal,
+      },
+    );
+  } catch (error) {
+    throw networkError(error);
+  }
+
+  if (!response.ok) {
+    throw await readErrorResponse(response);
+  }
+
+  const data = (await response.json()) as { items?: ConversationItem[] };
+
+  return Array.isArray(data.items) ? data.items : [];
 }
 
 /** Fetches the catalog of available models (providers without keys are omitted). */

@@ -1,90 +1,147 @@
 /**
  * Domain types for the Notes (/notes) personal library.
  *
- * Content lives as static files in the repository (content/notes/<slug>/)
- * and is generated at build time — there is no backend or database involved.
+ * A note is a standalone MDX file (content/notes/<slug>/note.mdx) with
+ * frontmatter. External works (books, articles) live in the catalog under
+ * content/catalog/ and are referenced from the note, never copied into it.
  */
 
 export type NoteSlug = string;
 
-/** A single section of a note, used for the search index and anchors. */
-export interface NoteSection {
-  /** Stable anchor id (matches the `id` on the <section> in content.html). */
+export type WorkType = "book" | "article";
+
+/** A publication / blog / author site that groups articles. */
+export interface Publication {
   id: string;
-  kicker: string;
-  title: string;
+  name: string;
+  url: string;
+  author?: string;
+  about?: string;
 }
 
-/** A link in the sticky horizontal TOC rendered under the note hero. */
+/** A bibliographic card for a book or an article. Content is never stored here. */
+export interface Work {
+  id: string;
+  type: WorkType;
+  title: string;
+  subtitle?: string;
+  authors: string[];
+  year?: number;
+  publisher?: string;
+  isbn?: string;
+  url?: string;
+  publicationId?: string;
+  publishedAt?: string;
+}
+
+/** Where in a work a note came from. Used for verification. */
+export interface CitationLocator {
+  chapter?: number;
+  chapterTitle?: string;
+  section?: string;
+  pages?: string;
+}
+
+export interface Citation {
+  workId: string;
+  locator?: CitationLocator;
+  /** Short quote (max 280 chars) kept for verification, never a full text copy. */
+  quote?: string;
+  /** Date the cited fragment was read (YYYY-MM-DD). */
+  readAt?: string;
+  note?: string;
+}
+
+/** A citation with the referenced work resolved from the catalog. */
+export interface ResolvedCitation extends Citation {
+  work: Work;
+  publication: Publication | null;
+}
+
+/** Heading extracted from the MDX body (used for navigation and search). */
+export interface NoteHeading {
+  id: string;
+  label: string;
+  level: 2 | 3;
+}
+
+/** A link in the sticky horizontal TOC under the note hero. */
 export interface NoteTocItem {
-  /** Section anchor id (matches the `id` on the <section> in content.html). */
   id: string;
   label: string;
 }
 
-/** Metadata loaded from content/notes/<slug>/meta.json */
+/** Parsed frontmatter of a note.mdx file. TOC, reading time and search index are derived. */
+export interface NoteFrontmatter {
+  title: string;
+  kicker?: string;
+  lead: string;
+  tags?: string[];
+  citations: Citation[];
+  updatedAt?: string;
+}
+
+/** Fully resolved note metadata used by the library and the reader. */
 export interface NoteMeta {
   slug: string;
   title: string;
   kicker: string;
   lead: string;
-  book: string;
-  author: string;
-  chapter: number;
-  chapterTitle: string;
   tags: string[];
-  sections: NoteSection[];
-  /** Short TOC labels from the source cheatsheet; falls back to sections. */
-  toc?: NoteTocItem[];
-  readingTime: number;
   updatedAt: string;
+  readingTime: number;
+  headings: NoteHeading[];
+  toc: NoteTocItem[];
+  citations: ResolvedCitation[];
 }
 
-/** A top-level block of content.html rendered in order by the reader page. */
-export interface NoteBodyBlock {
-  tag: "section" | "div";
-  id: string | null;
-  className: string | null;
-  html: string;
-}
-
-/** A fully loaded note: metadata + raw HTML content. */
+/** A loaded note: metadata + raw MDX body (without frontmatter). */
 export interface Note {
   meta: NoteMeta;
-  contentHtml: string;
+  body: string;
 }
 
-/** Flattened entry used by the client-side search index. */
-export interface SearchIndexEntry {
-  slug: string;
+/** Library grouping source: a book (work) or an article publication. */
+export type NoteSourceKind = "book" | "publication";
+
+/** One article work (or a single book) inside a source with its notes. */
+export interface NoteSourceWork {
+  id: string;
   title: string;
-  kicker: string;
-  book: string;
-  chapter: number;
-  chapterTitle: string;
-  tags: string[];
-  sections: { id: string; title: string }[];
-  /** Concatenated, lower-cased searchable text (title, sections, tags, body). */
+  url?: string;
+  publishedAt?: string;
+  notes: NoteMeta[];
+}
+
+/** A shelf card in the Notes library with its notes grouped underneath. */
+export interface NoteSourceGroup {
+  /** URL-safe key: `book:<workId>` or `publication:<publicationId>`. */
+  key: string;
+  kind: NoteSourceKind;
+  id: string;
+  title: string;
+  subtitle?: string;
+  authors: string[];
+  publisher?: string;
+  year?: number;
+  about?: string;
+  url?: string;
+  /** All notes for this source (book: ordered by chapter; publication: by work). */
+  notes: NoteMeta[];
+  /** Article works for publications; empty for books. */
+  works: NoteSourceWork[];
+  updatedAt?: string;
+}
+
+/** App-side search payload for one note (body text is derived from MDX). */
+export interface NoteSearchEntry {
+  slug: string;
+  headings: string[];
   text: string;
 }
 
-/** Result of searching the notes library. */
-export interface SearchResult {
-  slug: string;
-  title: string;
-  kicker: string;
-  chapter: number;
-  chapterTitle: string;
-  book: string;
-  sections: { id: string; title: string }[];
-  /** Best-matching section id, if the query hits a specific section. */
-  sectionId: string | null;
-  /** Short snippet around the match, with matches wrapped in <mark>. */
-  snippet: string;
-}
-
-/** Adjacent notes for the reader prev/next navigation. */
-export interface PrevNext {
-  prev: { slug: string; title: string } | null;
-  next: { slug: string; title: string } | null;
+/** Result of running the content validation. */
+export interface NotesValidationResult {
+  errors: string[];
+  warnings: string[];
 }

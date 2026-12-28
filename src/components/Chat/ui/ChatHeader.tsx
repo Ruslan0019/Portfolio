@@ -1,6 +1,6 @@
 "use client";
 
-import { FiCpu, FiMaximize2, FiPlus, FiX } from "react-icons/fi";
+import { FiCpu, FiMaximize2, FiMenu, FiPlus, FiX } from "react-icons/fi";
 import type { ChatStatusView } from "./chatStatus";
 
 interface ChatHeaderProps {
@@ -8,6 +8,8 @@ interface ChatHeaderProps {
   status: ChatStatusView;
   conversationId: string | null;
   onNewChat: () => void;
+  /** Mobile only: opens the conversation history drawer on the `/chat` page. */
+  onToggleSidebar?: () => void;
   onClose?: () => void;
   onExpand?: () => void;
 }
@@ -17,6 +19,7 @@ export default function ChatHeader({
   status,
   conversationId,
   onNewChat,
+  onToggleSidebar,
   onClose,
   onExpand,
 }: ChatHeaderProps) {
@@ -29,6 +32,18 @@ export default function ChatHeader({
       }`}
     >
       <div className="flex min-w-0 items-center gap-2.5">
+        {onToggleSidebar && (
+          <button
+            type="button"
+            onClick={onToggleSidebar}
+            aria-label="Open chat history"
+            title="Chat history"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-line bg-ink/40 text-muted transition-colors hover:border-accent/40 hover:bg-accent/10 hover:text-accent md:hidden"
+          >
+            <FiMenu size={16} aria-hidden />
+          </button>
+        )}
+
         <div
           aria-hidden
           className={`relative flex shrink-0 items-center justify-center rounded-xl border border-accent/30 bg-accent/10 text-accent ${

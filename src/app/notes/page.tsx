@@ -4,26 +4,26 @@ import { Suspense } from "react";
 import { FiBookOpen, FiSearch, FiType } from "react-icons/fi";
 import NoteLibrary from "@/components/Notes/NoteLibrary";
 import { buildSearchIndex, listNotes } from "@/lib/notes";
-import type { NoteMeta, SearchIndexEntry } from "@/types/notes";
+import type { NoteMeta, NoteSearchEntry } from "@/types/notes";
 import LibrarySkeleton from "@/components/Notes/NoteLibrarySkeleton";
 
 export const metadata: Metadata = {
   title: "Notes",
   description:
-    "Personal library of book cheatsheets and study notes — AI Engineering by Chip Huyen (Prompt Engineering, RAG & Agents).",
+    "Personal library of book and article notes — summarized ideas with citations to the original sources and client-side full-text search.",
 };
 
 const FEATURES = [
-  { icon: FiBookOpen, label: "Cheatsheets from the books I read" },
+  { icon: FiBookOpen, label: "Notes from books & articles" },
   { icon: FiSearch, label: "Client-side full-text search" },
-  { icon: FiType, label: "Static HTML, no backend" },
+  { icon: FiType, label: "MDX notes, no backend" },
 ] as const;
 
 function LibraryContent({
   index,
   notes,
 }: {
-  index: SearchIndexEntry[];
+  index: NoteSearchEntry[];
   notes: NoteMeta[];
 }) {
   return <NoteLibrary index={index} notes={notes} />;
@@ -58,8 +58,8 @@ export default async function NotesPage() {
               </h1>
               <p className="mt-4 text-base leading-relaxed text-muted md:text-lg">
                 Personal knowledge base designed to keep critical context in one
-                place — structured cards, formulas, and instant search
-                accessible from anywhere
+                place — summaries of books and articles with original-source
+                citations and instant search
               </p>
             </div>
 

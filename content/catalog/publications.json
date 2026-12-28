@@ -1,0 +1,30 @@
+[
+  {
+    "id": "lilian-weng",
+    "name": "Lilian Weng",
+    "url": "https://lilianweng.github.io",
+    "author": "Lilian Weng",
+    "about": "Как устроены агенты, память, галлюцинации и scaling laws"
+  },
+  {
+    "id": "anthropic-engineering",
+    "name": "Anthropic Engineering",
+    "url": "https://www.anthropic.com/engineering",
+    "author": "Anthropic",
+    "about": "Паттерны агентного цикла, инструментов и управления контекстом"
+  },
+  {
+    "id": "eugene-yan",
+    "name": "Eugene Yan",
+    "url": "https://eugeneyan.com",
+    "author": "Eugene Yan",
+    "about": "Надёжность и продакшн ML/LLM-систем"
+  },
+  {
+    "id": "hamel-husain",
+    "name": "Hamel Husain",
+    "url": "https://hamel.dev",
+    "author": "Hamel Husain",
+    "about": "Evals, отладка и измерение качества"
+  }
+]

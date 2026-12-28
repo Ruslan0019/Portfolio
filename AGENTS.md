@@ -16,6 +16,8 @@ must already be running).
 - Next.js 16 (App Router), React 18
 - Tailwind CSS 3 + PostCSS + autoprefixer
 - react-hook-form, react-hot-toast, react-icons
+- Notes MDX: @mdx-js/mdx (`compile` + `run`), remark-gfm, gray-matter, unified/remark-parse,
+  github-slugger; TS scripts run with tsx (devDependency)
 - API access via plain fetch in src/lib/api.ts (apiGet/apiPost), no axios
 - Language policy: ALL new code is written in TypeScript (.ts/.tsx). Do not create new .js/.jsx files.
   Legacy .jsx files still exist (not-found) and should be migrated to TS when touched.
@@ -24,11 +26,13 @@ must already be running).
 
 ## Commands
 - npm run dev    - dev server (http://localhost:3000)
-- npm run build  - production build
+- npm run build  - production build (prebuild runs `notes:check` automatically)
 - npm run start  - run the production build
 - npm run lint   - ESLint (broken on Next 16, see Pitfalls)
-- npm run notes:import -- <path-to-html> <slug>  - import a rich HTML cheatsheet
-  into content/notes/<slug>/ (see content/notes/README.md)
+- npm run notes:check  - validate catalog JSON, note.mdx frontmatter/citations/MDX rules
+- npm run notes:new -- <slug>  - scaffold content/notes/<slug>/note.mdx (see
+  content/notes/README.md; extra `--title/--work/--chapter/--chapter-title/--tags`
+  flags may be passed via `npx tsx scripts/new-note.ts ...` on npm 11+)
 - From workspace root: `npm run dev` (all stack) or `npm run dev:frontend` (frontend only)
 
 ## Docker
@@ -51,25 +55,28 @@ src/app/            - App Router routes
 src/components/     - Header, Footer, Home/*, Chat, Wishes, AiAnalytics/*, Pagination,
                       UI/BackendUnavailable, WeatherWidget, Notes/*
                       (client: Open-Meteo for Kyiv, WeatherCard, lib/weather.ts)
-src/components/Notes/- NoteLibrary, NoteCard, NoteLibrarySkeleton (client components;
-                       NoteToc/NoteProgress/ReaderSkeleton are legacy and no longer
-                       rendered by the reader)
+src/components/Notes/- NoteLibrary, NoteCard, SourceCard, NoteLibrarySkeleton (client components),
+                       mdx/NoteMdxComponents.tsx (typed MDX building blocks for notes)
 src/lib/            - api.ts (backend fetch client), weather.ts (Open-Meteo + Kyiv fallback),
                       wishes.ts, ai-chat.ts, ai-analytics.ts, error-message.ts,
-                      notes.ts (notes library: read/list/search/prev-next)
+                      notes.ts (notes library: catalog, load/validate/search, server-only),
+                      note-sources.ts (client-safe grouping of notes into book/publication sources),
+                      note-remark.ts (remark plugins: heading ids + note layout, plain text),
+                      note-mdx.ts (MDX compile + run for the reader)
 src/types/          - api.ts (Paginated, Wish), ai.ts (chat + analytics),
-                      notes.ts (Note, NoteMeta, SearchIndexEntry, SearchResult)
+                      notes.ts (Note, NoteMeta, Work, Publication, Citation, NoteSourceGroup,
+                      NoteSearchEntry)
 src/styles/         - globals.css (Tailwind + reset + autofill styles),
-                      note-content.css (dark-theme adapter for cheatsheet HTML)
+                      note-content.css (dark-theme styles for .note-page / .np-* MDX output)
 src/fonts/          - custom .otf fonts: Avenir-Regular, MAZIUS-Italic, NeutralFace-Bold
-content/notes/<slug>/- note content: meta.json (+ toc labels) + content.html
-                       (sections + note footer div, inline SVG diagrams kept)
-public/notes/<slug>/- legacy extracted SVG diagrams from the previous import
+content/catalog/    - publications.json (article sites) + works/<id>.json (book/article cards)
+content/notes/<slug>/- note.mdx (YAML frontmatter + Markdown/MDX body; no HTML files)
+public/notes/<slug>/- note illustrations (diagram.svg) referenced from note.mdx
 public/assets/svg/  - technology icons
 public/assets/img/  - project preview images
 public/             - favicons, logo.png, robots.txt
-scripts/            - import-note.ts (imports a rich HTML cheatsheet into
-                      content/notes/<slug>/)
+scripts/            - check-notes.ts (content validator, npm run notes:check),
+                      new-note.ts (scaffolds a note.mdx, npm run notes:new)
 
 ## External backend and environment
 - NestJS backend in `../backend-portfolio-nest.js`, global prefix /api. Local URL: http://localhost:3002/api
@@ -141,20 +148,52 @@ scripts/            - import-note.ts (imports a rich HTML cheatsheet into
 - Imports inside src use the @/... alias.
 - UI copy and code comments are in English.
 - next.config.mjs: remotePatterns allow any https host; cache headers for /assets and /api.
-- Notes (`/notes`): content is static files under `content/notes/<slug>/` (meta.json +
-  content.html) with inline SVG diagrams kept inside content.html. No backend or DB.
-  Add notes via `npm run notes:import -- <html> <slug>`; read via `src/lib/notes.ts`
-  (server-only). Navigate via Header/Footer ("Notes").
-  - `/notes` — library with client-side search and grouping by book/chapter.
-  - `/notes/[slug]` — reader mirroring the source cheatsheet structure exactly:
-    `header.hero` (kicker, title, lead, tag chips) → sticky horizontal `nav.toc`
-    (labels from `meta.toc`) → `section` panels from content.html (including inline
-    SVG `figure.diagram` + `figcaption`) → `div.footer` at the end. Styled by
-    `src/styles/note-content.css` (scoped under `.note-page`) in the site's dark
-    theme (Avenir-Regular / MAZIUS-Italic / mono, ink/surface/line/accent palette).
-    No sidebar TOC, progress bar, intro text or prev/next.
-  - Section anchors use the `id` on each `<section>` in content.html
-    (e.g. `/notes/rag-agents#retrieval`).
+- Notes (`/notes`): MDX notes under `content/notes/<slug>/note.mdx` with YAML
+  frontmatter (`title`, `kicker?`, `lead`, `tags?`, `updatedAt?`, `citations[]`).
+  External works are bibliographic cards in `content/catalog/publications.json` and
+  `content/catalog/works/<id>.json`, referenced by `workId`; full books/articles are
+  never stored. No backend, DB or RAG coupling. Details: `content/notes/README.md`.
+  - Body is plain Markdown (GFM) + typed React components (`Kicker`, `Sub`, `Callout`,
+    `Figure`, `Grid`/`Card`, `Formulas`/`Formula`, `Nodes`/`Node`, `Plane`,
+    `Algos`/`Algo`, `Tools`/`ToolCard`, `Stats`/`Stat`, `Steps`/`Step`,
+    `Loop`/`LoopStep`/`LoopNote`, `Rules`, `Checklist`, `Decisions`, `Stack`,
+    `List`, `Note` from `src/components/Notes/mdx/NoteMdxComponents.tsx`). No raw
+    HTML, imports/exports or JS expressions; escape `{`/`}` as `&#123;`/`&#125;`
+    and `<`/`>` as `&lt;`/`&gt;`. `notes:check` (`validateNotes` in `src/lib/notes.ts`)
+    validates catalog JSON, frontmatter, citations, unique slugs/headings, assets in
+    `public/notes|assets`, internal `/notes/<slug>#anchor` links and rejects legacy
+    `content.html`/`meta.json`; `prebuild` runs it automatically.
+  - Heading ids come from `remarkHeadingIds` (explicit `## Title \{#custom-id}` keeps
+    old anchors); `remarkNoteLayout` wraps GFM tables in `.np-table-wrap` and groups
+    each H2 + following nodes (with a preceding `Kicker`) into `<section class="np-panel" id="...">`.
+  - Reader `/notes/[slug]` is SSG (`generateStaticParams`, `dynamicParams = false`) and
+    compiles the body on the server with `compileNoteMdx` (`src/lib/note-mdx.ts`:
+    `@mdx-js/mdx` `compile`+`run` with the bundler-imported `react/jsx-runtime`; do not
+    switch back to next-mdx-remote's CJS runtime — it resolves a second React copy and
+    breaks prerendering). Structure: hero → sticky horizontal `nav.toc` (H2 only,
+    single-row scroll strip) → `.np-note-content` panels → auto `Sources` block from
+    citations → `.np-footer` disclaimer. Styled by `src/styles/note-content.css`
+    (scoped under `.note-page`; `.np-*` classes; TOC top offset matches the site header).
+    No sidebar TOC, progress bar or prev/next.
+  - Library `/notes` (`NoteLibrary` client) is a two-level shelf built from the primary
+    citation only (`citations[0]`, `groupNotesBySource` in `src/lib/note-sources.ts`;
+    secondary citations keep the note in its primary source and show `+N sources`):
+    - Shelf (no query): one `SourceCard` per book work (`book:<workId>`) and per article
+      publication (`publication:<publicationId>`), grouped in "Books" / "Article sources"
+      sections. Only sources with at least one note are shown; tabs All/Books/Articles
+      filter the shelf cards and count sources.
+    - Source view: click a card (or a search-result source heading) → `/notes?source=book:ai-engineering`
+      or `?source=publication:anthropic-engineering` (native `history.pushState` +
+      `popstate`/`useSearchParams` keep reload, Back/Forward and direct links working;
+      unknown keys show a "Source not found" state). Shows `← All sources`, source header
+      (badge, count, authors/publisher/year or publication about + external link), then
+      only this source's notes: books sorted by chapter, publications grouped by article
+      work (`work.title`, date, `Read article` link) and `NoteCard` with `showSource={false}`.
+    - Search: shelf-wide search over metadata, citations and plain body text
+      (`mdxToPlainText`) returns matched notes grouped under clickable source headings
+      (opening the source keeps the query scoped to it); inside a source the same input
+      filters only that source's notes. Clearing the query returns to the shelf.
+  - Section anchors are `/notes/<slug>#<section-id>` (e.g. `/notes/rag-agents#retrieval`).
 
 ## Pitfalls and important nuances
 - Never use Cyrillic characters in file, folder or variable names. The Card component folder and a
@@ -165,6 +204,12 @@ scripts/            - import-note.ts (imports a rich HTML cheatsheet into
 - Tooling note: npm run lint ("next lint") is broken on Next 16. ESLint 9 with eslint-config-next 16
   expects a flat config (eslint.config.js), while the project still has legacy .eslintrc.json.
 - Do not add .js/.jsx files. New components, utilities and pages are TypeScript only.
+- TS scripts import `@/` aliases, so run them through `tsx` (not
+  `node --experimental-strip-types`). On npm 11, `npm run notes:new -- <slug> --flag val`
+  may let npm swallow `--flag`; call `npx tsx scripts/new-note.ts <slug> --flag val` for options.
+- MDX is compiled with `@mdx-js/mdx` + bundler-imported `react/jsx-runtime`
+  (`src/lib/note-mdx.ts`); `next-mdx-remote` was removed because its CommonJS
+  `require('react/jsx-runtime')` pulled a second React and failed SSG prerender.
 
 ## What NOT to touch
 - node_modules - do not index or inspect

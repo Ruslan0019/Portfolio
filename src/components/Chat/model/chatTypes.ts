@@ -1,3 +1,4 @@
+import type { ConversationItem } from "@/lib/ai-chat";
 import type { AiModelInfo, ChatUiMessage } from "@/types/ai";
 
 export type ChatStatus = "idle" | "sending" | "streaming" | "error";
@@ -47,8 +48,15 @@ export interface ChatSession {
   /** Short notice shown after the backend switches models mid-request. */
   fallbackNotice: string | null;
 
+  // Conversation history sidebar
+  conversations: ConversationItem[];
+  conversationsLoading: boolean;
+  conversationsError: string | null;
+  refreshConversations: () => void;
+  openConversation: (conversationId: string) => void;
+
   // Actions
-  /** Loads history once (idempotent) — the page calls it on mount, the widget on open. */
+  /** Loads the model catalog once (idempotent) — the page calls it on mount, the widget on open. */
   ensureHydrated: () => void;
   send: (text: string) => void;
   retry: () => void;
