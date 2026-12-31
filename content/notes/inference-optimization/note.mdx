@@ -1,0 +1,357 @@
+---
+title: "Оптимізація inference: конспект розділу 9"
+kicker: "Розділ 9 · Оптимізація inference · ASD-STE100"
+lead: "Коротко: як робити моделі швидшими та дешевшими. TTFT/TPOT, перцентили, KV cache, speculative decoding, batching, prompt caching, паралелізм. Всі факти з розділу 9 книги."
+tags:
+  - "TTFT/TPOT"
+  - "KV cache"
+  - "Batching"
+  - "Speculative decoding"
+  - "Quantization"
+  - "Prompt caching"
+  - "Parallelism"
+  - "MFU/MBU"
+  - "Чек-лист"
+updatedAt: "2026-12-30"
+citations:
+  - workId: "ai-engineering"
+    locator:
+      chapter: 9
+      chapterTitle: "Inference Optimization"
+---
+
+<Kicker>TL;DR</Kicker>
+
+## 10 правил, які треба пам’ятати \{#rules\}
+
+<Rules>
+
+1. **Вузьке місце — або обчислення, або пропускна здатність пам’яті.** Prefill обмежений обчисленнями (compute-bound). Decode обмежений пропускною здатністю пам’яті (memory bandwidth-bound). Roofline-графік показує профіль.
+2. **Вимірюйте перцентили, а не середнє.** Один викид на 3 секунди серед запитів на 100 мс робить середнє 390 мс. Слідкуйте за p90, p95, p99. Порівнюйте TTFT з довжиною входу.
+3. **Загальна latency = TTFT + TPOT × кількість вихідних токенів.** Два сервіси з однаковою загальною latency можуть давати різний досвід.
+4. **Goodput важливіший, ніж throughput.** Якщо із 100 запитів на хвилину лише 30 задовольняють SLO (TTFT ≤ 200 мс, TPOT ≤ 100 мс), goodput = 30 запитів на хвилину.
+5. **Throughput пов’язаний із вартістю.** $2 на годину при 100 tokens/s ≈ $5.556 за 1М вихідних токенів. Рахувати вартість на запит (prefill + decoding).
+6. **Online API — для latency, batch API — для вартості.** Batch зменшує вартість наближено на 50%, але виконання у порядку годин. He.online API все ще може батчити, якщо це не ламає latency. Streaming зменшує очікування першого токена.
+7. **Оптимізація рівня моделі змінює поведінку; рівня сервісу — ні.** Model-level: quantization, pruning, distillation, speculative decoding, attention kernels. Service-level: batching, prompt caching, паралелізм. Модель не змінюється.
+8. **KV cache — головне вузьке місце довгого контексту.** Розмір росте лінійно: `2 × B × S × L × H × M`. Llama 2 13B, batch 32, seq 2048, FP16 → ~54 ГБ, що у 3 рази більше ваг моделі.
+9. **Спочатку сервіс, потім модель.** Batching, prompt caching, розділення prefill/decode не змінюють якості. Model-level техніки застосовуйте з регресійним eval.
+10. **Вибір техніки залежить від workload.** Довгий контекст → KV cache. Довгі перекривні промпти / багаторазові розмови → prompt caching. Нижчий TTFT → більше prefill-інстансів. Нижчий TPOT → більше decode-інстансів.
+
+</Rules>
+
+<Kicker>Архітектура</Kicker>
+
+## Схема: метрики → рівень моделі → рівень сервісу \{#arch\}
+
+<Sub>Номера вузлів на схемі відповідають карткам нижче. Плейн 1–4 — діагностика та метрики. Плейн 5–9 — оптимізація рівня моделі. Плейн 10–13 — оптимізація рівня сервісу. Хвиляста стрілка між моделлю та сервісом — опція: сервісний рівень не змінює модель.</Sub>
+
+<Figure src="/notes/inference-optimization/diagram.svg" alt="Inference optimization: метрики, модель та сервісний рівень">
+
+**Як читати:** 1–4 — що вимірювати та де вузьке місце (roofline). 5–9 — техніки рівня моделі (стиснення, speculative decoding, attention/KV cache, kernels). 10–13 — техніки рівня сервісу (batching, prefill/decode split, prompt caching, паралелізм).
+
+</Figure>
+
+<Kicker>Вузькі місця й метрики</Kicker>
+
+## 1–4 · Діагностика: що вимірювати та де вузьке місце \{#metrics\}
+
+<Plane sub="міркування inference: latency, throughput, utilization, roofline">Метрики та діагностика</Plane>
+
+<Nodes>
+
+<Node id="n1" num="1" title="Compute-bound vs memory bandwidth-bound" badge="metrics" tone="decide">
+
+Кожна операція класифікується за arithmetic intensity — кількість арифметичних операцій на байт пам’яті. Roofline-графік (Williams et al., 2009) розрізняє compute-bound і memory bandwidth-bound. Інструменти: NVIDIA Nsight.
+
+- **Compute-bound:** обчислення визначають час (наприклад, розшифрування паролів, prefill LLM).
+- **Memory bandwidth-bound:** час визначається передачею даних між пам’яттю та процесором (наприклад, decode LLM — завантаження ваг моделі).
+- **Виправлення:** compute-bound → більше чипів / вища FLOP/s. Bandwidth-bound → вища bandwidth.
+
+**Правило:** знайдіть профіль навантаження першою. Інакше ви оптимізуєте не те.
+
+</Node>
+
+<Node id="n2" num="2" title="Prefill і decode: різні профіли" badge="metrics" tone="decide">
+
+Inference LLM складається з двох кроків з різними вузькими місцями.
+
+- **Prefill:** модель обробляє вхідні токени паралельно. Обмежена обчислюльною потужністю. Префікс compute-bound. Залежить від довжини входу.
+- **Decode:** генерація одного вихідного токена за раз. Завантаження великих матриць ваг. Префікс memory bandwidth-bound. Залежить від довжини виходу.
+
+Оскільки профіли різні, у production prefill і decode часто розділяють на окремі машини.
+
+**Правило:** довгі вхідні послідовності навантажують prefill. Довгі виходи навантажують decode.
+
+</Node>
+
+<Node id="n3" num="3" title="Latency: TTFT, TPOT, TBT/ITL" badge="metrics" tone="decide">
+
+Latency — час від запиту до повної відповіді. Для autoregressive generation (streaming) розбивається на:
+
+- **TTFT (Time to First Token):** час до першого токена. Тривалість prefill. Для чат-ботів має бути миттєвим.
+- **TPOT (Time Per Output Token):** час на кожен вихідний токен після першого. Має бути швидший за читання людиною (~120 мс на токен, 6–8 токенів на секунду).
+- **TBT / ITL (Time Between Tokens / Inter-Token Latency):** час між вихідними токенами.
+
+Загальна latency = TTFT + TPOT × (кількість вихідних токенів).
+
+**Правило:** не довіряйте середньому. Приклад: 9 запитів по 100 мс і один запит на 3 секунди → середнє 390 мс. Слідкуйте за p50 (медіана), p90, p95, p99 та TTFT vs довжина входу.
+
+</Node>
+
+<Node id="n4" num="4" title="Throughput, goodput, utilization" badge="metrics" tone="decide">
+
+- **Throughput:** вихідні токени на секунду (tokens/s, TPS). Також RPM (завершених запитів на хвилину). Прямо пов’язаний із вартістю compute: $2 на годину, 100 tok/s → ~$5.556 за 1М вихідних токенів.
+- **Goodput:** запитів на секунду, що задовольняють SLO. З 100 запитів на хвилину лише 30 у SLO → goodput = 30 на хвилину.
+- **Utilization:** частка використаного ресурсу. nvidia-smi GPU utilization — відсоток часу активної обробки (не надто корисна). **MFU** (Model FLOP/s Utilization) — відношення фактичної до теоретичної максимальної throughput. **MBU** (Model Bandwidth Utilization) — відсоток використаної memory bandwidth.
+
+<Formulas>
+
+<Formula label="MBU (приклад)">
+
+```text
+MBU = (params × bytes/param × tokens/s) / peak bandwidth
+7B × 2 байт × 100 tok/s = 700 GB/s; A100 2 TB/s → 70% MBU
+```
+
+</Formula>
+
+<Formula label="Загальна вартість на запит">
+
+```text
+вартість = вартість prefill + вартість decoding
+```
+
+</Formula>
+
+</Formulas>
+
+**Правило:** вищий MFU/MBU не цінний сам по собі, якщо зростають latency і вартість.
+
+</Node>
+
+</Nodes>
+
+<Kicker>Рівень моделі</Kicker>
+
+## 5–9 · Рівень моделі: робимо модель ефективнішою \{#model\}
+
+<Plane sub="стиснення, декодування, attention, kernels — можуть змінити поведінку моделі">Модель</Plane>
+
+<Nodes>
+
+<Node id="n5" num="5" title="Model compression" badge="model" tone="model">
+
+Техніки зменшення розміру моделі. Детальніше — нотатки «Finetuning» розділи 7 і 8.
+
+- **Quantization:** зменшення точності (FP32 → FP16/BF16 → INT8 → INT4/FP4). В двічі менша пам’ять при 32→16 біт. Нижча межа — 1 біт на значення. Найпопулярніший підхід — weight-only quantization (легко, працює одразу).
+- **Distillation:** навчання малої моделі копіювати поведінку великої. Менша модель, порівняна поведінка, нижча ціна та latency.
+- **Pruning:** видалення вузлів або обнулення найменш корисних параметрів. Може зменшити ненульові параметри на понад 90% без втрати точності. На практиці рідше використовується (складно, розріджені моделі, не все обладнання використовує розрідженість).
+
+**Правило:** Quantization і distillation — точки входу. Pruning — коли ви розумієте архітектуру і є підтримка обладнання.
+
+</Node>
+
+<Node id="n6" num="6" title="Speculative decoding" badge="model" tone="model">
+
+Швидша менш потужна draft-модель генерує K токенів. Target-модель перевіряє їх паралельно і приймає найкращу підпослідовність, з якою погоджується. Потім генерує ще один додатковий токен.
+
+- Перевірка послідовних токенів дешевіша за їх генерацію. Перевірка паралельна. Генерація послідовна. Speculative decoding перетворює профіль decode на профіль prefill.
+- Acceptance rate залежить від домену (для коду вищий). Велике K — менше перевірок, але нижчий acceptance rate.
+- Дověди: Chinchilla-70B + 4B draft (8 разів швидше: 1.8 мс vs 14.1 мс на токен). Загальна latency менше у двічі без втрати якості. Інтегровано в vLLM, TensorRT-LLM, llama.cpp.
+
+**Правило:** не змінює якості моделі. Реалізується на наближено 50 рядках PyTorch.
+
+</Node>
+
+<Node id="n7" num="7" title="Inference with reference / Parallel decoding" badge="model" tone="model">
+
+Замість генерації повторюваних токенів копіюйте їх з входу (код, документи, багатодивкові розмови). Не потребує додаткової моделі. Корисний лише де є велике перекриття контексту та виходу. До 2× прискорення.
+
+**Parallel decoding** ламає послідовну залежність. Генерує кілька майбутніх токенів одночасно.
+
+- **Lookahead / Jacobi decoding:** K токенів паралельно. Перевірка когерентності. Перегенерація лише непройдених токенів. Ітерація доки всі не пройдуть.
+- **Medusa:** оригінальна модель + декілька decoding heads. Кожна голова передбачає токен на позиції t+k+1. Дерево варіантів. Найперспективніша послідовність. NVIDIA: до 1.9× на Llama 3.1 (HGX H200).
+
+**Правило:** токени треба перевірити та інтегрувати. Medusa складніша в реалізації. Lookahead простіша.
+
+</Node>
+
+<Node id="n8" num="8" title="Attention і KV cache" badge="model" tone="model">
+
+Генерація токена t+1 потребує key/value векторів для всіх попередніх токенів. KV cache зберігає їх для повторного використання. Обчислюємо лише для найновішого токена.
+
+<Formulas>
+
+<Formula label="Розмір KV cache (без оптимізації)">
+
+```text
+2 × B × S × L × H × M
+B=batch, S=довжина, L=шарів, H=розмірність, M=байт на значення
+Llama 2 13B: 40 шарів, 5120 dim, B=32, S=2048, 2 байт → 54 ГБ
+```
+
+</Formula>
+
+</Formulas>
+
+Техніки:
+
+- **MQA / GQA / cross-layer attention:** спільне використання key-value парами між головами / шарами. Зменшення KV cache. Cross-layer з 3 шарами = у 3 рази менше cache.
+- **Local windowed attention:** увага лише до вікна найближчих токенів. Зменшення KV cache і обчислень attention. У 10 разів при вікні 1000 із 10 000.
+- **PagedAttention (vLLM):** KV cache на несуміжних блоках. Менша фрагментація. Гнучке спільне використання пам’яті.
+- **KV cache quantization / compression / selective KV cache:** зменшення розміру cache.
+- **FlashAttention / ядра attention:** об’єднання операцій для швидшого обчислення attention scores.
+
+**Правило:** KV cache обмежує довгий контекст і великі батчі. Оптимізуйте його першим для LLM serving.
+
+</Node>
+
+<Node id="n9" num="9" title="Ядра (kernels) і компілятори" badge="model" tone="model">
+
+Код, оптимізований під конкретний чип (CUDA, Triton, ROCm). Чотири техніки прискорення:
+
+- **Vectorization:** обробка суміжних елементів одночасно, а не по одному.
+- **Parallelization:** поділ масиву на незалежні частини для різних ядер / потоків.
+- **Loop tiling:** порядок доступу до даних під компонування пам’яті / кешу. Апаратозалежно.
+- **Operator fusion:** об’єднання кількох операторів в один прохід. Менше доступу до пам’яті.
+
+Ядра прив’язані до архітектури (FlashAttention → A100, FlashAttention-3 → H100). Компілятори (torch.compile, TVM / MLIR, XLA / OpenXLA, TensorRT) роблять lowering — перетворення моделі на ядра цільового обладнання.
+
+**Кейс PyTorch (Llama-7B, A100 80 GB):** torch.compile → квантизація ваг INT8 → INT4 → speculative decoding. Throughput rost. Вплив на якості не з’ясовувався.
+
+**Правило:** ядра — для апаратної архітектури. Новий чип → нові ядра.
+
+</Node>
+
+</Nodes>
+
+<Kicker>Рівень сервісу</Kicker>
+
+## 10–13 · Рівень сервісу: розподіл ресурсів без зміни моделі \{#service\}
+
+<Plane sub="batching, prefill/decode split, prompt caching, паралелізм — модель не змінюється">Сервіс</Plane>
+
+<Nodes>
+
+<Node id="n10" num="10" title="Batching" badge="service" tone="service">
+
+Об’єднання запитів, що надійшли приблизно одночасно. Замість обробки кожного окремо. Як autobus: більше людей за раз, але подорож кожного може бути довшою.
+
+| Техніка | Як працює | Перевага | Недолік |
+| --- | --- | --- | --- |
+| **Static** | Фіксована кількість входів. Чекає до заповнення батча. | Проста. Ефективна обчислення. | Перший запит чекає останній. |
+| **Dynamic** | Макс. часове вікно або розмір батча. Ще що настане першим. | Latency під контролем. | Батчі можуть бути не заповнені. |
+| **Continuous (in-flight)** | Повертає відповіді як тільки готові. Новий запит займає місце. | Безперервний батчинг. Короткі відповіді не чекають довгі. | Складніша реалізація. |
+
+**Правило:** Наївний батчинг тримає коротку відповідь за довгою. Continuous batching це виправляє.
+
+</Node>
+
+<Node id="n11" num="11" title="Розділення prefill і decode" badge="service" tone="service">
+
+Prefill обмежений обчисленнями. Decode обмежений пропускною здатністю пам’яті. Одна машина для обох призводить до конкуренції за ресурси. Нове завдання prefill може виснажити обчислюльні ресурси існуючих decode-завдань і сповільнити TPOT.
+
+Розділення на окремі інстанси (DistServe, Inference Without Interference) збільшує обсяг запитів при дотриманні вимог до latency. Комунікаційні накладні витрати незначні на кластерах з NVLink.
+
+Співвідношення prefill:decode:
+
+- Довгі вхідні послідовності + пріоритет TTFT → 2:1 … 4:1.
+- Короткі вхідні + пріоритет TPOT → 1:2 … 1:1.
+
+**Правило:** вибирайте співвідношення за характеристиками навантаження та вимогами до latency.
+
+</Node>
+
+<Node id="n12" num="12" title="Prompt caching" badge="service" tone="service">
+
+Зберігає перекривні фрагменти промптів (system prompt, довгі документи, попередні повідомлення) для повторного використання. Обробляється один раз замість кожного запиту.
+
+- System prompt 1000 токенів + 1 млн викликів API на день → економия наближено 1 млрд повторюваних вхідних токенів на день.
+- Не безкоштовно. Розмір cache займає пам’ять.
+- Google Gemini: −75% на кешовані вхідні токени. Або оплата за сховище (наближено $1.00 / 1М токенів на годину). Anthropic: до −90% вартості і до −75% latency.
+
+| Сценарій | Latency без cache | Latency з cache | Економія |
+| --- | --- | --- | --- |
+| Чат із книгою (100 K токенів) | 11.5 s | 2.4 s (−79%) | −90% вартості |
+| Many-shot prompting (10 K) | 1.6 s | 1.1 s (−31%) | −86% вартості |
+| Багатодивкова розмова (10 ходів) | ~10 s | ~2.5 s (−75%) | −53% вартості |
+
+**Правило:** вирішально для довгих system prompt, довгих документів і багатодивкових розмов.
+
+</Node>
+
+<Node id="n13" num="13" title="Паралелізм" badge="service" tone="service">
+
+Стратегії для високопродуктивних обчислень.
+
+- **Replica parallelism:** копії однієї моделі на різних чіпах. Больше replicas = більше одночасних запитів, більше чіпів. Задача bin-packing при різних розмірах моделей і чіпів.
+- **Tensor parallelism (intra-operator):** тензори оператора розподіляються між пристроями (наприклад, матриця по стовпцях). Дає serving великих моделей та lower latency. Або комунікаційні накладні витрати можуть зменшити перевагу latency.
+- **Pipeline parallelism:** модель розділена на етапи між пристроями. Дані проходять послідовно з перекриттям. Збільшує загальну latency. Уникається для суворих latency. Typical для training.
+- **Context parallelism / sequence parallelism:** для довгих вхідних послідовностей. Поділ послідовності між пристроями або поділ операторів (attention на одному, feedforward на іншому).
+
+**Правило:** для низької latency — replica parallelism. Для великих моделей — tensor parallelism.
+
+</Node>
+
+</Nodes>
+
+<Kicker>Акселератори (довідково)</Kicker>
+
+## Акселератори: що має значення \{#accelerators\}
+
+Швидкість і вартість залежать від обладнання. Три великі числа для оцінки: FLOP/s, розмір пам’яті, memory bandwidth.
+
+| Рівень пам’яті | Тип | Бандвасність | Розмір |
+| --- | --- | --- | --- |
+| CPU memory (DRAM) | системна | 25–50 GB/s | 16–64 GB ноутбук, до 1 TB робоча станція |
+| GPU HBM | біля GPU | 256 GB/s – 1.5+ TB/s | 24–80 GB споживчий GPU |
+| GPU on-chip SRAM | в чипі | понад 10 TB/s | до 40 MB |
+
+- **Обчислювальні можливості:** FLOP/s залежить від точності (NVIDIA H100 SXM: TF32 989, BF16 / FP16 1979, FP8 3958 teraFLOP/s).
+- **Живлення:** maximum power draw (пік) vs TDP (тепло, яке охолодження розсіює). Max power ≈ 1.1–1.5 × TDP.
+- **Вибір чипів:** compute-bound → більше FLOP/s. Memory-bound → вища bandwidth і більше пам’яті.
+
+**Правило:** мета не найвищий utilization. Мета — швидше та дешевіше виконання завдань.
+
+<Kicker>Яку техніку обрати</Kicker>
+
+## Порада по вибору \{#decisions\}
+
+<Decisions>
+
+- **Довгий контекст / великі батчі** → оптимізація KV cache (PagedAttention, quantization, MQA / GQA).
+- **Довгі перекривні промпти / багаторазові розмови** → prompt caching.
+- **Нижчий TTFT є пріоритетом** → більше prefill-інстансів (співвідношення 2:1–4:1), replica parallelism.
+- **Нижчий TPOT є пріоритетом** → більше decode-інстансів (співвідношення 1:2–1:1).
+- **Вартість важливіша за latency** → batch API, quantization, distillation, batching.
+- **Велика модель не влізає в один чіп** → tensor parallelism.
+- **Модель потрібно прискорити без втрати якості** → speculative decoding, inference with reference.
+- **Універсальна точка входу** → quantization (добре працює на різних моделях).
+
+</Decisions>
+
+<Kicker>Впровадження</Kicker>
+
+## Чек-лист: оптимізація inference \{#checklist\}
+
+<Checklist>
+
+- **Метрики:** заміряно TTFT, TPOT, p90 / p95 / p99 (не середнє). Порівняно з SLO.
+- **Вузьке місце:** виявлено compute-bound або memory bandwidth-bound через roofline / профіль.
+- **Порядок:** спочатку service-level техніки (без зміни якості). Потім model-level з регресійним eval.
+- **Batching:** обрано static / dynamic / continuous відповідно до вимог до latency.
+- **Prefill / decode:** чи розділені на окремі інстанси. Співвідношення обґрунтоване.
+- **Prompt caching:** чи кешуються system prompt, довгі документи, історія розмови.
+- **Model compression:** quantization / distillation застосовані. Якість перевірена на eval.
+- **Speculative decoding:** draft-модель підібрана. Acceptance rate заміряно.
+- **KV cache:** розмір обчислений (`2 × B × S × L × H × M`). Оптимізація застосована.
+- **Акселератори:** FLOP/s, пам’ять, bandwidth перевірені під workload. Вартість на запит розрахована.
+- **Вартість:** пораховано вартість prefill + decoding на запит. Goodput відслідковується.
+
+</Checklist>
+
+<Note>
+
+**Оптимізація inference — стислий конспект.** Розділ 9 «Inference Optimization»: метрики inference (TTFT, TPOT, throughput, goodput, MFU / MBU), вузьке місце compute-bound vs memory bandwidth-bound, prefill / decode, оптимізація рівня моделі (quantization, distillation, pruning, speculative decoding, inference with reference, parallel decoding, attention / KV cache, kernels) та рівня сервісу (batching, prefill / decode split, prompt caching, паралелізм). Суміжні практики: quantization і distillation — нотатка «Finetuning» (розділи 7–8). RAG — нотатка «RAG і агенти» (розділ 6).
+
+</Note>

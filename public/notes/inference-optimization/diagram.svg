@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1560 900" width="1560" height="900" role="img" aria-labelledby="svgTitle svgDesc">
+    <title id="svgTitle">Inference optimization: метрики, модель та сервісний рівень</title>
+    <desc id="svgDesc">Три плоскості оптимізації inference: 1–4 метрики й діагностика, 5–9 рівень моделі, 10–13 рівень сервісу. Номери вузлів збігаються з картками в шпаргалці.</desc>
+    <defs>
+      <marker id="aT" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#0f766e"></path></marker>
+      <marker id="aO" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#c2410c"></path></marker>
+      <marker id="aV" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#6d28d9"></path></marker>
+      <filter id="sh" x="-6%" y="-6%" width="112%" height="116%"><feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#0f172a" flood-opacity="0.08"></feDropShadow></filter>
+      <style>
+        text{font-family:'Segoe UI',Inter,Arial,sans-serif}
+        .t{font-size:28px;font-weight:800;fill:#0f172a}.s{font-size:13.5px;fill:#64748b}.chip{font-size:12px;font-weight:700;fill:#fff}
+        .ll{font-size:12.5px;font-weight:800;letter-spacing:1.2px}.ls{font-size:12px}.ct{font-size:13.5px;font-weight:750}.n{font-size:12px;font-weight:800}
+        .o{font-size:11px}.f{font-size:9.6px;font-weight:600}.co{font-size:11.3px}.sl{font-size:11px;font-weight:800;letter-spacing:1.2px;fill:#64748b}
+      </style>
+    </defs>
+    <rect width="1560" height="900" fill="#fff"></rect>
+    <text x="44" y="38" class="t">Inference optimization: метрики, модель та сервісний рівень</text>
+    <text x="44" y="63" class="s">Вузьке місце — або обчислення, або пропускна здатність пам’яті. Номери вузлів збігаються з картками нижче.</text>
+    <rect x="1278" y="22" width="238" height="30" rx="15" fill="#0f172a"></rect><text x="1397" y="43" text-anchor="middle" class="chip">Chapter 9 · Оптимізація inference</text>
+
+    <rect x="30" y="76" width="1500" height="230" rx="20" fill="#f0fdfa" stroke="#99f6e4" stroke-width="1.4"></rect>
+    <text x="54" y="100" class="ll" fill="#0f766e">1–4 · МЕТРИКИ ТА ДІАГНОСТИКА</text><text x="620" y="100" class="ls" fill="#4f8f86">TTFT/TPOT, перцентили, throughput/goodput, MFU/MBU, roofline</text>
+
+    <g filter="url(#sh)"><rect x="44" y="114" width="356" height="170" rx="12" fill="#fff" stroke="#b9e7df"></rect><rect x="44" y="114" width="4.5" height="170" rx="2" fill="#0f766e"></rect><rect x="58" y="126" width="24" height="24" rx="7" fill="#ccfbf1"></rect><text x="70" y="143" text-anchor="middle" class="n" fill="#0f766e">1</text><text x="90" y="143" class="ct" fill="#134e4a">Compute vs bandwidth</text><text x="58" y="168" class="o" fill="#1f3d3a">• roofline: арифметична інтенсивність<tspan x="58" dy="16">• compute-bound → більше FLOP/s</tspan><tspan x="58" dy="16">• bandwidth-bound → вища bandwidth</tspan></text><line x1="58" y1="252" x2="426" y2="252" stroke="#b9e7df" stroke-dasharray="3 4"></line><text x="58" y="272" class="f" fill="#0f766e">знайдіть профіль першою</text></g>
+
+    <g filter="url(#sh)"><rect x="426" y="114" width="356" height="170" rx="12" fill="#fff" stroke="#b9e7df"></rect><rect x="426" y="114" width="4.5" height="170" rx="2" fill="#0f766e"></rect><rect x="440" y="126" width="24" height="24" rx="7" fill="#ccfbf1"></rect><text x="452" y="143" text-anchor="middle" class="n" fill="#0f766e">2</text><text x="472" y="143" class="ct" fill="#134e4a">Prefill і decode</text><text x="440" y="168" class="o" fill="#1f3d3a">• prefill: паралельно, compute-bound<tspan x="440" dy="16">• decode: один токен, bandwidth-bound</tspan><tspan x="440" dy="16">• розділяють на машини у проді</tspan></text><line x1="440" y1="252" x2="808" y2="252" stroke="#b9e7df" stroke-dasharray="3 4"></line><text x="440" y="272" class="f" fill="#0f766e">різні профіли обчислень</text></g>
+
+    <g filter="url(#sh)"><rect x="808" y="114" width="356" height="170" rx="12" fill="#fff" stroke="#b9e7df"></rect><rect x="808" y="114" width="4.5" height="170" rx="2" fill="#0f766e"></rect><rect x="822" y="126" width="24" height="24" rx="7" fill="#ccfbf1"></rect><text x="834" y="143" text-anchor="middle" class="n" fill="#0f766e">3</text><text x="854" y="143" class="ct" fill="#134e4a">Latency: TTFT/TPOT</text><text x="822" y="168" class="o" fill="#1f3d3a">• total = TTFT + TPOT × вихідні токени<tspan x="822" dy="16">• вимірюйте p90/p95/p99</tspan><tspan x="822" dy="16">• не довіряйте середньому</tspan></text><line x1="822" y1="252" x2="1190" y2="252" stroke="#b9e7df" stroke-dasharray="3 4"></line><text x="822" y="272" class="f" fill="#0f766e">перцентили, а не середнє</text></g>
+
+    <g filter="url(#sh)"><rect x="1190" y="114" width="330" height="170" rx="12" fill="#fff" stroke="#b9e7df"></rect><rect x="1190" y="114" width="4.5" height="170" rx="2" fill="#0f766e"></rect><rect x="1204" y="126" width="24" height="24" rx="7" fill="#ccfbf1"></rect><text x="1216" y="143" text-anchor="middle" class="n" fill="#0f766e">4</text><text x="1236" y="143" class="ct" fill="#134e4a">Throughput / goodput</text><text x="1204" y="168" class="o" fill="#1f3d3a">• throughput = tokens/s, пов’язаний з вартістю<tspan x="1204" dy="16">• goodput = записи що задовольняють SLO</tspan><tspan x="1204" dy="16">• MFU/MBU — використання чіпа</tspan></text><line x1="1204" y1="252" x2="1520" y2="252" stroke="#b9e7df" stroke-dasharray="3 4"></line><text x="1204" y="272" class="f" fill="#0f766e">goodput більше варту, ніж throughput</text></g>
+
+    <line x1="394" y1="200" x2="420" y2="200" stroke="#0f766e" stroke-width="2" marker-end="url(#aT)"></line>
+    <line x1="776" y1="200" x2="802" y2="200" stroke="#0f766e" stroke-width="2" marker-end="url(#aT)"></line>
+    <line x1="1158" y1="200" x2="1184" y2="200" stroke="#0f766e" stroke-width="2" marker-end="url(#aT)"></line>
+
+    <rect x="30" y="330" width="1500" height="270" rx="20" fill="#fff7ed" stroke="#fed7aa" stroke-width="1.4"></rect>
+    <text x="54" y="354" class="ll" fill="#c2410c">5–9 · РІВЕНЬ МОДЕЛІ</text><text x="520" y="354" class="ls" fill="#a16207">стиснення, speculative decoding, attention/KV cache, kernels</text>
+
+    <g filter="url(#sh)"><rect x="44" y="368" width="280" height="210" rx="12" fill="#fff" stroke="#f3d2b5"></rect><rect x="44" y="368" width="4.5" height="210" rx="2" fill="#c2410c"></rect><rect x="58" y="380" width="24" height="24" rx="7" fill="#ffedd5"></rect><text x="70" y="397" text-anchor="middle" class="n" fill="#c2410c">5</text><text x="90" y="397" class="ct" fill="#7c2d12">Model compression</text><text x="58" y="422" class="o" fill="#432818">• quantization: FP32→FP16→INT8→INT4<tspan x="58" dy="16">• distillation: мала копіює велику</tspan><tspan x="58" dy="16">• pruning: обнулення параметрів</tspan></text><line x1="58" y1="544" x2="350" y2="544" stroke="#f3d2b5" stroke-dasharray="3 4"></line><text x="58" y="564" class="f" fill="#c2410c">менший розмір = менше пам’яті</text></g>
+
+    <g filter="url(#sh)"><rect x="350" y="368" width="280" height="210" rx="12" fill="#fff" stroke="#f3d2b5"></rect><rect x="350" y="368" width="4.5" height="210" rx="2" fill="#c2410c"></rect><rect x="364" y="380" width="24" height="24" rx="7" fill="#ffedd5"></rect><text x="376" y="397" text-anchor="middle" class="n" fill="#c2410c">6</text><text x="396" y="397" class="ct" fill="#7c2d12">Speculative decoding</text><text x="364" y="422" class="o" fill="#432818">• draft генерує K токенів<tspan x="364" dy="16">• target перевіряє паралельно</tspan><tspan x="364" dy="16">• приймає найкращу підпослідовність</tspan></text><line x1="364" y1="544" x2="656" y2="544" stroke="#f3d2b5" stroke-dasharray="3 4"></line><text x="364" y="564" class="f" fill="#c2410c">перетворює decode на prefill</text></g>
+
+    <g filter="url(#sh)"><rect x="656" y="368" width="280" height="210" rx="12" fill="#fff" stroke="#f3d2b5"></rect><rect x="656" y="368" width="4.5" height="210" rx="2" fill="#c2410c"></rect><rect x="670" y="380" width="24" height="24" rx="7" fill="#ffedd5"></rect><text x="682" y="397" text-anchor="middle" class="n" fill="#c2410c">7</text><text x="702" y="397" class="ct" fill="#7c2d12">Inference with ref. / parallel</text><text x="670" y="422" class="o" fill="#432818">• копіювати токени з входу<tspan x="670" dy="16">• Lookahead/Jacobi: перевірка токенів</tspan><tspan x="670" dy="16">• Medusa: дерево варіантів, 1.9×</tspan></text><line x1="670" y1="544" x2="962" y2="544" stroke="#f3d2b5" stroke-dasharray="3 4"></line><text x="670" y="564" class="f" fill="#c2410c">ламає послідовну залежність</text></g>
+
+    <g filter="url(#sh)"><rect x="962" y="368" width="280" height="210" rx="12" fill="#fff" stroke="#f3d2b5"></rect><rect x="962" y="368" width="4.5" height="210" rx="2" fill="#c2410c"></rect><rect x="976" y="380" width="24" height="24" rx="7" fill="#ffedd5"></rect><text x="988" y="397" text-anchor="middle" class="n" fill="#c2410c">8</text><text x="1008" y="397" class="ct" fill="#7c2d12">Attention і KV cache</text><text x="976" y="422" class="o" fill="#432818">• розмір = 2 × B × S × L × H × M<tspan x="976" dy="16">• MQA/GQA, local windowed</tspan><tspan x="976" dy="16">• PagedAttention, FlashAttention</tspan></text><line x1="976" y1="544" x2="1268" y2="544" stroke="#f3d2b5" stroke-dasharray="3 4"></line><text x="976" y="564" class="f" fill="#c2410c">головне вузьке місце довгого контексту</text></g>
+
+    <g filter="url(#sh)"><rect x="1268" y="368" width="236" height="210" rx="12" fill="#fff" stroke="#f3d2b5"></rect><rect x="1268" y="368" width="4.5" height="210" rx="2" fill="#c2410c"></rect><rect x="1282" y="380" width="24" height="24" rx="7" fill="#ffedd5"></rect><text x="1294" y="397" text-anchor="middle" class="n" fill="#c2410c">9</text><text x="1314" y="397" class="ct" fill="#7c2d12">Ядра і компілятори</text><text x="1282" y="422" class="o" fill="#432818">• vectorization, parallelization<tspan x="1282" dy="16">• loop tiling, operator fusion</tspan><tspan x="1282" dy="16">• lowering: torch.compile, TVM</tspan></text><line x1="1282" y1="544" x2="1502" y2="544" stroke="#f3d2b5" stroke-dasharray="3 4"></line><text x="1282" y="564" class="f" fill="#c2410c">ядра прив’язані до чипа</text></g>
+
+    <line x1="324" y1="473" x2="344" y2="473" stroke="#c2410c" stroke-width="2" marker-end="url(#aO)"></line>
+    <line x1="630" y1="473" x2="650" y2="473" stroke="#c2410c" stroke-width="2" marker-end="url(#aO)"></line>
+    <line x1="936" y1="473" x2="956" y2="473" stroke="#c2410c" stroke-width="2" marker-end="url(#aO)"></line>
+    <line x1="1242" y1="473" x2="1262" y2="473" stroke="#c2410c" stroke-width="2" marker-end="url(#aO)"></line>
+
+    <path d="M 1158 578 V 614 H 175 V 646" fill="none" stroke="#6d28d9" stroke-width="2.2" stroke-dasharray="7 6" marker-end="url(#aV)"></path>
+    <rect x="570" y="611" width="210" height="26" rx="13" fill="#fff" stroke="#6d28d9" stroke-width="1.2"></rect>
+    <text x="675" y="628" text-anchor="middle" style="font-size:11px;font-weight:700;fill:#0f766e">сервіс не змінює модель</text>
+
+    <rect x="30" y="670" width="1500" height="200" rx="20" fill="#f5f3ff" stroke="#ddd6fe" stroke-width="1.4"></rect>
+    <text x="54" y="694" class="ll" fill="#6d28d9">10–13 · РІВЕНЬ СЕРВІСУ</text><text x="470" y="694" class="ls" fill="#7c3aed">batching, prefill/decode split, prompt caching, паралелізм</text>
+
+    <g filter="url(#sh)"><rect x="44" y="712" width="356" height="150" rx="12" fill="#fff" stroke="#ddd6fe"></rect><rect x="44" y="712" width="4.5" height="150" rx="2" fill="#6d28d9"></rect><rect x="58" y="724" width="24" height="24" rx="7" fill="#ede9fe"></rect><text x="70" y="741" text-anchor="middle" class="n" fill="#6d28d9">10</text><text x="90" y="741" class="ct" fill="#4c1d95">Batching</text><text x="58" y="766" class="o" fill="#2e1065">• static / dynamic / continuous<tspan x="58" dy="16">• continuous: відповідь відразу</tspan></text><line x1="58" y1="828" x2="426" y2="828" stroke="#ddd6fe" stroke-dasharray="3 4"></line><text x="58" y="848" class="f" fill="#6d28d9">continuity виправляє довгі записи</text></g>
+
+    <g filter="url(#sh)"><rect x="426" y="712" width="356" height="150" rx="12" fill="#fff" stroke="#ddd6fe"></rect><rect x="426" y="712" width="4.5" height="150" rx="2" fill="#6d28d9"></rect><rect x="440" y="724" width="24" height="24" rx="7" fill="#ede9fe"></rect><text x="452" y="741" text-anchor="middle" class="n" fill="#6d28d9">11</text><text x="472" y="741" class="ct" fill="#4c1d95">Prefill/decode split</text><text x="440" y="766" class="o" fill="#2e1065">• відокремлює compute від bandwidth<tspan x="440" dy="16">• співвідношення 2:1–4:1 (TTFT)</tspan><tspan x="440" dy="16">• або 1:2–1:1 (TPOT)</tspan></text><line x1="440" y1="828" x2="808" y2="828" stroke="#ddd6fe" stroke-dasharray="3 4"></line><text x="440" y="848" class="f" fill="#6d28d9">інстанси поділяються за профілем</text></g>
+
+    <g filter="url(#sh)"><rect x="808" y="712" width="356" height="150" rx="12" fill="#fff" stroke="#ddd6fe"></rect><rect x="808" y="712" width="4.5" height="150" rx="2" fill="#6d28d9"></rect><rect x="822" y="724" width="24" height="24" rx="7" fill="#ede9fe"></rect><text x="834" y="741" text-anchor="middle" class="n" fill="#6d28d9">12</text><text x="854" y="741" class="ct" fill="#4c1d95">Prompt caching</text><text x="822" y="766" class="o" fill="#2e1065">• system prompt, документи, розмови<tspan x="822" dy="16">• Gemini −75%, Anthropic до −90%</tspan></text><line x1="822" y1="828" x2="1190" y2="828" stroke="#ddd6fe" stroke-dasharray="3 4"></line><text x="822" y="848" class="f" fill="#6d28d9">для перекривних промптів</text></g>
+
+    <g filter="url(#sh)"><rect x="1190" y="712" width="330" height="150" rx="12" fill="#fff" stroke="#ddd6fe"></rect><rect x="1190" y="712" width="4.5" height="150" rx="2" fill="#6d28d9"></rect><rect x="1204" y="724" width="24" height="24" rx="7" fill="#ede9fe"></rect><text x="1216" y="741" text-anchor="middle" class="n" fill="#6d28d9">13</text><text x="1236" y="741" class="ct" fill="#4c1d95">Паралелізм</text><text x="1204" y="766" class="o" fill="#2e1065">• replica / tensor / pipeline<tspan x="1204" dy="16">• context / sequence parallelism</tspan></text><line x1="1204" y1="828" x2="1502" y2="828" stroke="#ddd6fe" stroke-dasharray="3 4"></line><text x="1204" y="848" class="f" fill="#6d28d9">реplika для latency, tensor для великих</text></g>
+
+    <line x1="394" y1="787" x2="420" y2="787" stroke="#6d28d9" stroke-width="2" marker-end="url(#aV)"></line>
+    <line x1="776" y1="787" x2="802" y2="787" stroke="#6d28d9" stroke-width="2" marker-end="url(#aV)"></line>
+    <line x1="1158" y1="787" x2="1184" y2="787" stroke="#6d28d9" stroke-width="2" marker-end="url(#aV)"></line>
+
+    <text x="44" y="880" font-size="10.8" fill="#64748b">Колір площин: зелений — метрики, помаранчевий — модель, фіолетовий — сервіс. Номери вузлів збігаються з картками в шпаргалці.</text>
+    </svg>
+

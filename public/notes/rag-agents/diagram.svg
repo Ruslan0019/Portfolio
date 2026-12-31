@@ -7,12 +7,12 @@
       role="img"
       aria-labelledby="svgTitle svgDesc"
     >
-      <title id="svgTitle">RAG: архитектура и варианты на каждом узле</title>
+      <title id="svgTitle">RAG: архітектура та варіанти на кожному вузлі</title>
       <desc id="svgDesc">
-        Двухконтурная схема RAG: offline-индексация (источники, парсинг,
-        chunking, обогащение, индексы, эксплуатация) и online-запрос (запрос,
-        понимание, retrieval, fusion и rerank, context builder, generator,
-        проверка). Внизу сквозные контуры: evaluation, memory, guardrails.
+        Двоконтурна схема RAG: офлайн-індексація (джерела, парсинг,
+        чанкінг, обогачення, індекси, експлуатація) і онлайн-запит (запит,
+        розуміння, retrieval, fusion і rerank, context builder, генератор,
+        перевірка). Внизу сквозні контури: evaluation, memory, guardrails.
       </desc>
       <defs>
         <marker
@@ -115,11 +115,10 @@
       </defs>
       <rect x="0" y="0" width="1560" height="988" fill="#ffffff"></rect>
       <text x="44" y="38" class="svg-title">
-        RAG: архитектура и варианты на каждом узле
+        RAG: архітектура та варіанти на кожному вузлі
       </text>
       <text x="44" y="62" class="svg-sub">
-        Offline-индексация → online-запрос. Номера узлов совпадают с карточками
-        в шпаргалке.
+        Офлайн-індексація → онлайн-запит. Номери вузлів відповідають карткам у шпаргалці.
       </text>
       <g>
         <rect
@@ -131,7 +130,7 @@
           fill="#0f172a"
         ></rect>
         <text x="1403" y="46" text-anchor="middle" class="chip-text">
-          Chapter 6 · RAG &amp; Agents
+          Розділ 6 · RAG &amp; Agents
         </text>
       </g>
 
@@ -146,10 +145,10 @@
         stroke-width="1.4"
       ></rect>
       <text x="54" y="110" class="lane-label" fill="#0f766e">
-        OFFLINE · INDEXING PLANE
+        ОФЛАЙН · ПЛОСКІНЯ ІНДЕКСАЦІЇ
       </text>
       <text x="322" y="110" class="lane-sub" fill="#4f8f86">
-        строится заранее и обновляется
+        будується зарано та оновлюється
       </text>
       <rect
         x="30"
@@ -162,10 +161,10 @@
         stroke-width="1.4"
       ></rect>
       <text x="54" y="458" class="lane-label" fill="#c2410c">
-        ONLINE · QUERY PLANE
+        ОНЛАЙН · ПЛОСКІНЯ ЗАПИТУ
       </text>
       <text x="268" y="458" class="lane-sub" fill="#a16207">
-        срабатывает на каждый запрос
+        спрацьовує на кожен запит
       </text>
       <g filter="url(#shadow)">
         <rect
@@ -205,22 +204,22 @@
           1
         </text>
         <text x="92.0" y="160.5" class="card-title" fill="#134e4a">
-          Источники
+          Джерела
         </text>
         <text x="59.0" y="186.0" class="opt" fill="#1f3d3a">
           • Docs, Q&amp;A, wiki, код
         </text>
         <text x="59.0" y="203.1" class="opt" fill="#1f3d3a">
-          • Email, Slack, тикеты
+          • Email, Slack, тикети
         </text>
         <text x="59.0" y="220.2" class="opt" fill="#1f3d3a">
-          • Таблицы, БД, веб
+          • Таблиці, БД, веб
         </text>
         <text x="59.0" y="237.3" class="opt" fill="#1f3d3a">
-          • Фото, аудио, видео
+          • Фото, аудіо, відео
         </text>
         <text x="59.0" y="254.4" class="opt" fill="#1f3d3a">
-          • Метаданные: дата, ACL
+          • Метадані: дата, ACL
         </text>
         <line
           x1="59.0"
@@ -232,7 +231,7 @@
           stroke-dasharray="3 4"
         ></line>
         <text x="59.0" y="327" class="foot" fill="#0f766e">
-          Freshness + ACL с самого начала
+          Актуальність + ACL з самого початку
         </text>
       </g>
       <line
@@ -283,22 +282,22 @@
           2
         </text>
         <text x="342.0" y="160.5" class="card-title" fill="#134e4a">
-          Ingestion + парсинг
+          Інгест + парсинг
         </text>
         <text x="309.0" y="186.0" class="opt" fill="#1f3d3a">
           • PDF/HTML, OCR, ASR
         </text>
         <text x="309.0" y="203.1" class="opt" fill="#1f3d3a">
-          • Таблицы, код, метаданные
+          • Таблиці, код, метадані
         </text>
         <text x="309.0" y="220.2" class="opt" fill="#1f3d3a">
-          • Чистка, дедуп, язык
+          • Чистка, дедуп, мова
         </text>
         <text x="309.0" y="237.3" class="opt" fill="#1f3d3a">
-          • ACL, PII, версия источника
+          • ACL, PII, версія джерела
         </text>
         <text x="309.0" y="254.4" class="opt" fill="#1f3d3a">
-          • Сохранить структуру
+          • Зберегти структуру
         </text>
         <line
           x1="309.0"
@@ -310,7 +309,7 @@
           stroke-dasharray="3 4"
         ></line>
         <text x="309.0" y="327" class="foot" fill="#0f766e">
-          Не терять заголовки и таблицы
+          Не втрачати заголовки та таблиці
         </text>
       </g>
       <line
@@ -361,25 +360,25 @@
           3
         </text>
         <text x="592.0" y="160.5" class="card-title" fill="#134e4a">
-          Chunking
+          Чанкінг
         </text>
         <text x="559.0" y="186.0" class="opt" fill="#1f3d3a">
-          • Fixed: символы / слова
+          • Fixed: символи / слова
         </text>
         <text x="559.0" y="203.1" class="opt" fill="#1f3d3a">
-          • Recursive: раздел → абзац
+          • Recursive: розділ → абзац
         </text>
         <text x="559.0" y="220.2" class="opt" fill="#1f3d3a">
-          • Q&amp;A, код, транскрипты
+          • Q&amp;A, код, транскрипти
         </text>
         <text x="559.0" y="237.3" class="opt" fill="#1f3d3a">
-          • Semantic (по смыслу)
+          • Semantic (за смислом)
         </text>
         <text x="559.0" y="254.4" class="opt" fill="#1f3d3a">
-          • Размер + overlap
+          • Розмір + overlap
         </text>
         <text x="559.0" y="271.5" class="opt" fill="#1f3d3a">
-          • Токенайзер модели
+          • Токенайзер моделі
         </text>
         <line
           x1="559.0"
@@ -391,7 +390,7 @@
           stroke-dasharray="3 4"
         ></line>
         <text x="559.0" y="327" class="foot" fill="#0f766e">
-          Chunk ≤ лимиты embedding / LLM
+          Чанк ≤ ліміти embedding / LLM
         </text>
       </g>
       <line
@@ -442,25 +441,25 @@
           4
         </text>
         <text x="842.0" y="160.5" class="card-title" fill="#134e4a">
-          Обогащение
+          Обогачення
         </text>
         <text x="809.0" y="186.0" class="opt" fill="#1f3d3a">
-          • Metadata, tags, entities
+          • Метадані, теги, сутності
         </text>
         <text x="809.0" y="203.1" class="opt" fill="#1f3d3a">
-          • Коды ошибок, ключевые слова
+          • Коди помилок, ключові слова
         </text>
         <text x="809.0" y="220.2" class="opt" fill="#1f3d3a">
-          • Вопросы, на которые
+          • Питання, на які
         </text>
         <text x="820.0" y="237.3" class="opt" fill="#64748b">
-          ↳ отвечает chunk
+          ↳ відповідає чанк
         </text>
         <text x="809.0" y="254.4" class="opt" fill="#1f3d3a">
-          • LLM-контекст 50–100 токенов
+          • LLM-контекст 50–100 токенів
         </text>
         <text x="809.0" y="271.5" class="opt" fill="#1f3d3a">
-          • Заголовок / саммари родителя
+          • Заголовок / саммарі батьківського
         </text>
         <line
           x1="809.0"
@@ -472,7 +471,7 @@
           stroke-dasharray="3 4"
         ></line>
         <text x="809.0" y="327" class="foot" fill="#0f766e">
-          Chunk понятен вне документа
+          Чанк зрозумілий поза документом
         </text>
       </g>
       <line
@@ -523,7 +522,7 @@
           5
         </text>
         <text x="1092.0" y="160.5" class="card-title" fill="#134e4a">
-          Индексы + хранилище
+          Індекси + сховище
         </text>
         <text x="1059.0" y="186.0" class="opt" fill="#1f3d3a">
           • Lexical: inverted / BM25
@@ -538,7 +537,7 @@
           • CLIP / captions; SQL
         </text>
         <text x="1059.0" y="254.4" class="opt" fill="#1f3d3a">
-          • Text + meta + ACL + версии
+          • Текст + мета + ACL + версії
         </text>
         <text x="1059.0" y="271.5" class="opt" fill="#1f3d3a">
           • Vector DB: storage + search
@@ -553,7 +552,7 @@
           stroke-dasharray="3 4"
         ></line>
         <text x="1059.0" y="327" class="foot" fill="#0f766e">
-          Одна embedding-модель: index/query
+          Одна модель embedding: index/query
         </text>
       </g>
       <line
@@ -604,13 +603,13 @@
           6
         </text>
         <text x="1342.0" y="160.5" class="card-title" fill="#134e4a">
-          Эксплуатация индекса
+          Експлуатація індексу
         </text>
         <text x="1309.0" y="186.0" class="opt" fill="#1f3d3a">
           • Full rebuild / incremental
         </text>
         <text x="1309.0" y="203.1" class="opt" fill="#1f3d3a">
-          • Re-embed изменённых docs
+          • Re-embed змінених docs
         </text>
         <text x="1309.0" y="220.2" class="opt" fill="#1f3d3a">
           • TTL, delete, ACL sync
@@ -619,7 +618,7 @@
           • CDC / webhooks / cron
         </text>
         <text x="1309.0" y="254.4" class="opt" fill="#1f3d3a">
-          • Backup, canary, версии
+          • Backup, canary, версії
         </text>
         <line
           x1="1309.0"
@@ -631,7 +630,7 @@
           stroke-dasharray="3 4"
         ></line>
         <text x="1309.0" y="327" class="foot" fill="#0f766e">
-          Sync ACL и delete при изменениях
+          Синхронізувати ACL і delete при змінах
         </text>
       </g>
       <g filter="url(#shadow)">
@@ -671,21 +670,21 @@
         >
           7
         </text>
-        <text x="89.0" y="510.5" class="card-title" fill="#7c2d12">Запрос</text>
+        <text x="89.0" y="510.5" class="card-title" fill="#7c2d12">Запит</text>
         <text x="56.0" y="536.0" class="opt" fill="#432818">
-          • Query + история чата
+          • Query + історія чату
         </text>
         <text x="56.0" y="553.1" class="opt" fill="#432818">
           • User / tenant / ACL
         </text>
         <text x="56.0" y="570.2" class="opt" fill="#432818">
-          • Дата, язык, фильтры
+          • Дата, мова, фільтри
         </text>
         <text x="56.0" y="587.3" class="opt" fill="#432818">
-          • Обратная связь
+          • Зворотній зв'язок
         </text>
         <text x="56.0" y="604.4" class="opt" fill="#432818">
-          • Логи и трассировка
+          • Логи та трасування
         </text>
         <line
           x1="56.0"
@@ -697,7 +696,7 @@
           stroke-dasharray="3 4"
         ></line>
         <text x="56.0" y="711" class="foot" fill="#c2410c">
-          Логи: запрос, фильтры, контекст
+          Логи: запит, фільтри, контекст
         </text>
       </g>
       <line
@@ -748,22 +747,22 @@
           8
         </text>
         <text x="303.0" y="510.5" class="card-title" fill="#7c2d12">
-          Понимание запроса
+          Розуміння запиту
         </text>
         <text x="270.0" y="536.0" class="opt" fill="#432818">
           • Rewrite to standalone
         </text>
         <text x="270.0" y="553.1" class="opt" fill="#432818">
-          • Нормализация / expand
+          • Нормалізація / expand
         </text>
         <text x="270.0" y="570.2" class="opt" fill="#432818">
           • Route: RAG / SQL / web
         </text>
         <text x="270.0" y="587.3" class="opt" fill="#432818">
-          • Intent; IRRELEVANT
+          • Intention; IRRELEVANT
         </text>
         <text x="270.0" y="604.4" class="opt" fill="#432818">
-          • Декомпозиция запроса
+          • Декомпозиція запиту
         </text>
         <line
           x1="270.0"
@@ -775,7 +774,7 @@
           stroke-dasharray="3 4"
         ></line>
         <text x="270.0" y="711" class="foot" fill="#c2410c">
-          Неоднозначное → переписать
+          Неоднозначне → перезаписати
         </text>
       </g>
       <line
@@ -853,7 +852,7 @@
           stroke-dasharray="3 4"
         ></line>
         <text x="484.0" y="711" class="foot" fill="#c2410c">
-          Recall важнее на 1-м этапе
+          Recall важніший на 1-му етапі
         </text>
       </g>
       <line
@@ -910,16 +909,16 @@
           • RRF, k ≈ 60
         </text>
         <text x="698.0" y="553.1" class="opt" fill="#432818">
-          • Score fusion / веса
+          • Score fusion / ваги
         </text>
         <text x="698.0" y="570.2" class="opt" fill="#432818">
           • Cross-encoder / LLM
         </text>
         <text x="698.0" y="587.3" class="opt" fill="#432818">
-          • Свежесть, dedupe
+          • Свіжість, dedupe
         </text>
         <text x="698.0" y="604.4" class="opt" fill="#432818">
-          • Отбор под token budget
+          • Відбір під token budget
         </text>
         <line
           x1="698.0"
@@ -931,7 +930,7 @@
           stroke-dasharray="3 4"
         ></line>
         <text x="698.0" y="711" class="foot" fill="#c2410c">
-          Rerank → меньше шума и токенов
+          Rerank → менше шуму і токенів
         </text>
       </g>
       <line
@@ -988,16 +987,16 @@
           • Top-k + parent expansion
         </text>
         <text x="912.0" y="553.1" class="opt" fill="#432818">
-          • Сжатие / суммаризация
+          • Стиснення / суммаризація
         </text>
         <text x="912.0" y="570.2" class="opt" fill="#432818">
-          • Цитаты и source IDs
+          • Цитати і source IDs
         </text>
         <text x="912.0" y="587.3" class="opt" fill="#432818">
-          • Важное — по краям
+          • Важливе — по краях
         </text>
         <text x="912.0" y="604.4" class="opt" fill="#432818">
-          • Политика конфликтов
+          • Політика конфліктів
         </text>
         <text x="912.0" y="621.5" class="opt" fill="#432818">
           • Full-context &lt;200k*
@@ -1012,7 +1011,7 @@
           stroke-dasharray="3 4"
         ></line>
         <text x="912.0" y="711" class="foot" fill="#c2410c">
-          Порядок и бюджет токенов важны
+          Порядок і бюджет токенів важливі
         </text>
       </g>
       <line
@@ -1063,19 +1062,19 @@
           12
         </text>
         <text x="1159.0" y="510.5" class="card-title" fill="#7c2d12">
-          Generator
+          Генератор
         </text>
         <text x="1126.0" y="536.0" class="opt" fill="#432818">
-          • LLM: только из контекста
+          • LLM: лише з контексту
         </text>
         <text x="1126.0" y="553.1" class="opt" fill="#432818">
           • Cite + «не знаю»
         </text>
         <text x="1126.0" y="570.2" class="opt" fill="#432818">
-          • Structured output
+          • Структурований вивід
         </text>
         <text x="1126.0" y="587.3" class="opt" fill="#432818">
-          • Low temperature
+          • Низька температура
         </text>
         <text x="1126.0" y="604.4" class="opt" fill="#432818">
           • Fine-tuned / multimodal
@@ -1090,7 +1089,7 @@
           stroke-dasharray="3 4"
         ></line>
         <text x="1126.0" y="711" class="foot" fill="#c2410c">
-          Контекст → cite / abstain
+          Контекст → cite / абстейн
         </text>
       </g>
       <line
@@ -1141,19 +1140,19 @@
           13
         </text>
         <text x="1373.0" y="510.5" class="card-title" fill="#7c2d12">
-          Verify + ответ
+          Verify + відповідь
         </text>
         <text x="1340.0" y="536.0" class="opt" fill="#432818">
-          • Groundedness / citations
+          • Groundedness / цитати
         </text>
         <text x="1340.0" y="553.1" class="opt" fill="#432818">
           • Repair / re-retrieve
         </text>
         <text x="1340.0" y="570.2" class="opt" fill="#432818">
-          • Abstain / escalate
+          • Abstain / ескалація
         </text>
         <text x="1340.0" y="587.3" class="opt" fill="#432818">
-          • Цитаты в ответе
+          • Цитати у відповіді
         </text>
         <text x="1340.0" y="604.4" class="opt" fill="#432818">
           • Feedback в eval
@@ -1168,7 +1167,7 @@
           stroke-dasharray="3 4"
         ></line>
         <text x="1340.0" y="711" class="foot" fill="#c2410c">
-          Нет опоры → re-retrieve/отказ
+          Нема опори → re-retrieve/відмова
         </text>
       </g>
       <path
@@ -1190,10 +1189,10 @@
         stroke-width="1.2"
       ></rect>
       <text x="860.5" y="404.5" text-anchor="middle" class="pill-text">
-        индекс →
+        індекс →
       </text>
       <text x="44" y="769" class="small-label">
-        СКВОЗНЫЕ КОНТУРЫ · РАБОТАЮТ НАД ОБОИМИ ПЛЕЙНАМИ
+        СКВОЗНІ КОНТУРИ · ДІЮТЬ НАД ОБИМА ПЛОЩИНАМИ
       </text>
       <g filter="url(#shadow)">
         <rect
@@ -1224,7 +1223,7 @@
           14
         </text>
         <text x="89.0" y="810.5" class="cross-title" fill="#4c1d95">
-          Evaluation &amp; observability
+          Оцінка та спостереження
         </text>
         <text x="56.0" y="839" class="cross-opt" fill="#2e1065">
           • Retrieval: context precision / recall, NDCG, MAP, MRR
@@ -1236,7 +1235,7 @@
           • E2E: correctness, groundedness, citations, latency, cost
         </text>
         <text x="56.0" y="914" class="cross-opt" fill="#2e1065">
-          • Golden set + AI judge / люди · traces, A/B, drift, версии
+          • Golden set + AI judge / люди · traces, A/B, drift, версії
         </text>
       </g>
       <g filter="url(#shadow)">
@@ -1268,19 +1267,19 @@
           15
         </text>
         <text x="588.5" y="810.5" class="cross-title" fill="#1e3a8a">
-          Memory &amp; context budget
+          Пам'ять та бюджет контексту
         </text>
         <text x="555.5" y="839" class="cross-opt" fill="#172554">
-          • Internal (веса) → short-term (контекст) → long-term (RAG)
+          • Внутрішня (ваги) → short-term (контекст) → long-term (RAG)
         </text>
         <text x="555.5" y="864" class="cross-opt" fill="#172554">
-          • Бюджет: пример 30% long-term → 70% short-term
+          • Бюджет: на кшталт 30% long-term → 70% short-term
         </text>
         <text x="555.5" y="889" class="cross-opt" fill="#172554">
           • add / delete / summarize / reflect; FIFO → summary → merge
         </text>
         <text x="555.5" y="914" class="cross-opt" fill="#172554">
-          • Частое → веса; редкое → long-term; ситуативное → контекст
+          • Часте → ваги; рідке → long-term; ситуативне → контекст
         </text>
       </g>
       <g filter="url(#shadow)">
@@ -1312,24 +1311,22 @@
           16
         </text>
         <text x="1088.0" y="810.5" class="cross-title" fill="#881337">
-          Guardrails &amp; безопасность
+          Захасти та безпека
         </text>
         <text x="1055.0" y="839" class="cross-opt" fill="#4c0519">
-          • ACL/PII-фильтр до retrieval; изоляция tenant
+          • ACL/PII-фільтр до retrieval; ізоляція tenant
         </text>
         <text x="1055.0" y="864" class="cross-opt" fill="#4c0519">
-          • Retrieved text и tool output — недоверенные данные
+          • Отриманий текст і вивід інструментів — неперевірені дані
         </text>
         <text x="1055.0" y="889" class="cross-opt" fill="#4c0519">
-          • Write actions: allowlist + подтверждение + аудит
+          • Дії запису: allowlist + підтвердження + аудит
         </text>
         <text x="1055.0" y="914" class="cross-opt" fill="#4c0519">
           • Prompt injection, exfiltration, stale data, over-trust
         </text>
       </g>
       <text x="44" y="965" font-size="10.8" fill="#64748b">
-        * Semantic chunking, декомпозиция запроса и parent expansion — доп.
-        практика сверх текста главы; full-context &lt;200k токенов — ориентир
-        Anthropic для Claude, не универсальное правило.
+        * Semantic chunking, декомпозиція запиту і parent expansion — додаткова практика понад текст розділу; full-context &lt;200k токенів — орієнтир Anthropic для Claude, не універсальне правило.
       </text>
     </svg>
