@@ -1,17 +1,17 @@
 "use client";
 
-import type { NoteSourceGroup } from "@/types/notes";
-import { sourceMetaParts } from "@/lib/note-sources";
+import type { KnowledgeSourceGroup } from "@/types/knowledge";
+import { sourceMetaParts } from "@/lib/knowledge-sources";
 
 export interface SourceCardProps {
-  source: NoteSourceGroup;
+  source: KnowledgeSourceGroup;
   onOpen: (key: string) => void;
 }
 
-function collectTags(source: NoteSourceGroup): string[] {
+function collectTags(source: KnowledgeSourceGroup): string[] {
   const tags: string[] = [];
-  for (const note of source.notes) {
-    for (const tag of note.tags) {
+  for (const entry of source.entries) {
+    for (const tag of entry.tags) {
       if (!tags.includes(tag)) tags.push(tag);
     }
   }
@@ -20,7 +20,7 @@ function collectTags(source: NoteSourceGroup): string[] {
 
 export default function SourceCard({ source, onOpen }: SourceCardProps) {
   const isBook = source.kind === "book";
-  const noteCount = source.notes.length;
+  const entryCount = source.entries.length;
   const articleCount = source.works.length;
   const meta = sourceMetaParts(source);
   const tags = collectTags(source);
@@ -43,7 +43,7 @@ export default function SourceCard({ source, onOpen }: SourceCardProps) {
           {isBook ? "Book" : "Articles"}
         </span>
         <span className="font-mono text-[10px] text-muted/70">
-          {noteCount} note{noteCount !== 1 ? "s" : ""}
+          {entryCount} entr{entryCount !== 1 ? "ies" : "y"}
         </span>
         {!isBook && (
           <span className="font-mono text-[10px] text-muted/70">

@@ -1,5 +1,5 @@
 /**
- * Shared Markdown/MDX helpers for the Notes library.
+ * Shared Markdown/MDX helpers for the Knowledge Base library.
  *
  * Heading ids come from either an explicit `{#custom-id}` suffix on the
  * heading (used to keep old anchors stable) or a GitHub-style slug of the
@@ -11,13 +11,13 @@ import GithubSlugger from "github-slugger";
 import { visit, SKIP } from "unist-util-visit";
 import { toString } from "mdast-util-to-string";
 import type { Root, Heading } from "mdast";
-import type { NoteHeading } from "@/types/notes";
+import type { KnowledgeEntryHeading } from "@/types/knowledge";
 
-// In MDX `{#id}` is parsed as a JS expression, so notes write it escaped:
+// In MDX `{#id}` is parsed as a JS expression, so entries write it escaped:
 // `## Title \{#custom-id\}`. The MDX parser turns `\{` into a literal `{`, and
 // the raw Markdown helpers below accept both the escaped and plain forms.
-const EXPLICIT_ID_RE = /\s*\\?\{#([A-Za-z0-9][\w-]*)\}\s*$/;
-const EXPLICIT_ID_STRIP_RE = /\s*\\?\{#[A-Za-z0-9][\w-]*\}\s*$/;
+const EXPLICIT_ID_RE = /\s*\\?\{#([A-Za-z0-9][\w-]*)\\?\}\s*$/;
+const EXPLICIT_ID_STRIP_RE = /\s*\\?\{#[A-Za-z0-9][\w-]*\\?\}\s*$/;
 const HEADING_RE = /^(#{2,3})\s+(.+?)\s*#*\s*$/;
 
 /** Split `Title {#custom-id}` into its label and explicit id (if any). */
@@ -218,9 +218,9 @@ export function stripCode(markdown: string): string {
  * Extract H2/H3 headings from an MDX body (excluding fenced code) using the
  * same id rules as the rendering remark plugin.
  */
-export function extractHeadings(body: string): NoteHeading[] {
+export function extractHeadings(body: string): KnowledgeEntryHeading[] {
   const slugger = new GithubSlugger();
-  const headings: NoteHeading[] = [];
+  const headings: KnowledgeEntryHeading[] = [];
   let fence: string | null = null;
 
   for (const line of body.split(/\r?\n/)) {

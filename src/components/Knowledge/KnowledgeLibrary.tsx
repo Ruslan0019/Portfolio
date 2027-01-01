@@ -5,18 +5,18 @@ import type { ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
 import { FiArrowLeft, FiExternalLink, FiSearch } from "react-icons/fi";
 import type {
-  NoteMeta,
-  NoteSearchEntry,
-  NoteSourceGroup,
-  NoteSourceWork,
-} from "@/types/notes";
-import { groupNotesBySource, sourceMetaParts } from "@/lib/note-sources";
-import NoteCard from "./NoteCard";
+  KnowledgeMeta,
+  KnowledgeSearchEntry,
+  KnowledgeSourceGroup,
+  KnowledgeSourceWork,
+} from "@/types/knowledge";
+import { groupKnowledgeBySource, sourceMetaParts } from "@/lib/knowledge-sources";
+import KnowledgeCard from "./KnowledgeCard";
 import SourceCard from "./SourceCard";
 
-interface NoteLibraryProps {
-  index: NoteSearchEntry[];
-  notes: NoteMeta[];
+interface KnowledgeLibraryProps {
+  index: KnowledgeSearchEntry[];
+  entries: KnowledgeMeta[];
 }
 
 type KindFilter = "all" | "book" | "article";
@@ -27,9 +27,9 @@ const KIND_TABS: { value: KindFilter; label: string }[] = [
   { value: "article", label: "Articles" },
 ];
 
-/** All searchable metadata + derived body text of a note, lowercased. */
-function buildHaystack(note: NoteMeta, entry: NoteSearchEntry | undefined): string {
-  const citationParts = note.citations.flatMap((citation) => [
+/** All searchable metadata + derived body text of a knowledge entry, lowercased. */
+function buildHaystack(entry: KnowledgeMeta, searchEntry: KnowledgeSearchEntry | undefined): string {
+  const citationParts = entry.citations.flatMap((citation) => [
     citation.work.title,
     citation.work.subtitle ?? "",
     citation.work.authors.join(" "),
@@ -45,28 +45,28 @@ function buildHaystack(note: NoteMeta, entry: NoteSearchEntry | undefined): stri
   ]);
 
   return [
-    note.title,
-    note.kicker,
-    note.lead,
-    note.tags.join(" "),
-    note.headings.map((heading) => heading.label).join(" "),
+    entry.title,
+    entry.kicker,
+    entry.lead,
+    entry.tags.join(" "),
+    entry.headings.map((heading) => heading.label).join(" "),
     citationParts.join(" "),
-    entry?.headings.join(" ") ?? "",
-    entry?.text ?? "",
+    searchEntry?.headings.join(" ") ?? "",
+    searchEntry?.text ?? "",
   ]
     .join(" ")
     .toLowerCase();
 }
 
-/** Every search term must appear in the note (metadata, citations or body). */
+/** Every search term must appear in the knowledge entry (metadata, citations or body). */
 function matchesQuery(haystack: string, query: string): boolean {
   const q = query.toLowerCase().trim();
   if (!q) return true;
   return q.split(/\s+/).every((term) => haystack.includes(term));
 }
 
-function noteCountLabel(count: number): string {
-  return `${count} note${count !== 1 ? "s" : ""}`;
+function knowledgeEntryCountLabel(count: number): string {
+  return `${count} knowledge entr${count !== 1 ? "ies" : "y"}`;
 }
 
 function sourceCountLabel(count: number): string {
@@ -100,10 +100,10 @@ function ShelfSection({
   onOpen,
 }: {
   label: string;
-  sources: NoteSourceGroup[];
+  sources: KnowledgeSourceGroup[];
   onOpen: (key: string) => void;
 }) {
-  const totalNotes = sources.reduce((sum, source) => sum + source.notes.length, 0);
+  const totalEntries = sources.reduce((sum, source) => sum + source.entries.length, 0);
   return (
     <section>
       <div className="mb-3 flex flex-wrap items-baseline gap-2 border-b border-line/60 pb-2">
@@ -111,7 +111,7 @@ function ShelfSection({
           {label}
         </h3>
         <span className="font-mono text-[10px] text-muted/50">
-          {sourceCountLabel(sources.length)} · {noteCountLabel(totalNotes)}
+          {sourceCountLabel(sources.length)} · {knowledgeEntryCountLabel(totalEntries)}
         </span>
       </div>
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3 items-stretch">
@@ -123,7 +123,7 @@ function ShelfSection({
   );
 }
 
-export default function NoteLibrary({ index, notes }: NoteLibraryProps) {
+export default function KnowledgeLibrary({ index, entries }: KnowledgeLibraryProps) {
   const searchParams = useSearchParams();
   const urlSource = searchParams.get("source");
 
@@ -161,16 +161,16 @@ export default function NoteLibrary({ index, notes }: NoteLibraryProps) {
   const haystacks = useMemo(
     () =>
       new Map(
-        notes.map((note) => [
-          note.slug,
-          buildHaystack(note, searchBySlug.get(note.slug)),
+        entries.map((entry) => [
+          entry.slug,
+          buildHaystack(entry, searchBySlug.get(entry.slug)),
         ])
       ),
-    [notes, searchBySlug]
+    [entries, searchBySlug]
   );
 
   // Shelf sources grouped by primary citation (books + article publications).
-  const sources = useMemo(() => groupNotesBySource(notes), [notes]);
+  const sources = useMemo(() => groupKnowledgeBySource(entries), [entries]);
 
   const sourceCounts = useMemo(
     () => ({
@@ -181,11 +181,11 @@ export default function NoteLibrary({ index, notes }: NoteLibraryProps) {
     [sources]
   );
 
-  const noteKind = useMemo(() => {
+  const entryKind = useMemo(() => {
     const map = new Map<string, "book" | "article">();
     for (const source of sources) {
       const value = source.kind === "book" ? "book" : "article";
-      for (const note of source.notes) map.set(note.slug, value);
+      for (const entry of source.entries) map.set(entry.slug, value);
     }
     return map;
   }, [sources]);
@@ -240,78 +240,78 @@ export default function NoteLibrary({ index, notes }: NoteLibraryProps) {
     () => shelfSources.filter((source) => source.kind === "publication"),
     [shelfSources]
   );
-  const shelfNoteCount = useMemo(
+  const shelfEntryCount = useMemo(
     () =>
-      shelfSources.reduce((sum, source) => sum + source.notes.length, 0),
+      shelfSources.reduce((sum, source) => sum + source.entries.length, 0),
     [shelfSources]
   );
 
   // Shelf-wide search results (when no source is selected and a query is set).
   const searchMatches = useMemo(() => {
     if (activeSource || !hasQuery) return [];
-    return notes.filter((note) => {
-      if (kind !== "all" && noteKind.get(note.slug) !== kind) return false;
-      return matchesQuery(haystacks.get(note.slug) ?? "", trimmedQuery);
+    return entries.filter((entry) => {
+      if (kind !== "all" && entryKind.get(entry.slug) !== kind) return false;
+      return matchesQuery(haystacks.get(entry.slug) ?? "", trimmedQuery);
     });
-  }, [activeSource, hasQuery, notes, kind, noteKind, haystacks, trimmedQuery]);
+  }, [activeSource, hasQuery, entries, kind, entryKind, haystacks, trimmedQuery]);
 
   const searchGroups = useMemo(
-    () => groupNotesBySource(searchMatches),
+    () => groupKnowledgeBySource(searchMatches),
     [searchMatches]
   );
 
   // Search inside the selected source only.
-  const sourceVisibleNotes = useMemo(() => {
+  const sourceVisibleEntries = useMemo(() => {
     if (!activeSource) return [];
-    if (!hasQuery) return activeSource.notes;
-    return activeSource.notes.filter((note) =>
-      matchesQuery(haystacks.get(note.slug) ?? "", trimmedQuery)
+    if (!hasQuery) return activeSource.entries;
+    return activeSource.entries.filter((entry) =>
+      matchesQuery(haystacks.get(entry.slug) ?? "", trimmedQuery)
     );
   }, [activeSource, hasQuery, haystacks, trimmedQuery]);
 
-  const sourceVisibleWorks = useMemo<NoteSourceWork[]>(() => {
+  const sourceVisibleWorks = useMemo<KnowledgeSourceWork[]>(() => {
     if (!activeSource || activeSource.kind !== "publication") return [];
-    const visibleSlugs = new Set(sourceVisibleNotes.map((note) => note.slug));
+    const visibleSlugs = new Set(sourceVisibleEntries.map((entry) => entry.slug));
     return activeSource.works
       .map((work) => ({
         ...work,
-        notes: work.notes.filter((note) => visibleSlugs.has(note.slug)),
+        entries: work.entries.filter((entry) => visibleSlugs.has(entry.slug)),
       }))
-      .filter((work) => work.notes.length > 0);
-  }, [activeSource, sourceVisibleNotes]);
+      .filter((work) => work.entries.length > 0);
+  }, [activeSource, sourceVisibleEntries]);
 
   let summary: string;
   if (sourceMissing) {
     summary = "Source not found.";
   } else if (activeSource) {
-    const total = activeSource.notes.length;
+    const total = activeSource.entries.length;
     summary = hasQuery
-      ? `${sourceVisibleNotes.length} of ${noteCountLabel(total)} matching “${trimmedQuery}”.`
-      : `${noteCountLabel(total)} in this source.`;
+      ? `${sourceVisibleEntries.length} of ${knowledgeEntryCountLabel(total)} matching “${trimmedQuery}”.`
+      : `${knowledgeEntryCountLabel(total)} in this source.`;
   } else if (hasQuery) {
-    summary = `${searchMatches.length} of ${noteCountLabel(shelfNoteCount)} matching “${trimmedQuery}”${
+    summary = `${searchMatches.length} of ${knowledgeEntryCountLabel(shelfEntryCount)} matching “${trimmedQuery}”${
       kind !== "all" ? ` · ${kind === "book" ? "books" : "articles"}` : ""
     }.`;
   } else {
-    summary = `${sourceCountLabel(shelfSources.length)} · ${noteCountLabel(shelfNoteCount)}.`;
+    summary = `${sourceCountLabel(shelfSources.length)} · ${knowledgeEntryCountLabel(shelfEntryCount)}.`;
   }
 
   const searchPlaceholder = activeSource
     ? "Search in this source…"
-    : "Search notes…";
+    : "Search knowledge entries…";
 
   return (
-    <section aria-labelledby="notes-library-heading">
+    <section aria-labelledby="knowledge-library-heading">
       <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
         <div>
           <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-accent/80">
             {activeSource ? "Library / Source" : "Library"}
           </p>
           <h2
-            id="notes-library-heading"
+            id="knowledge-library-heading"
             className="mt-1 font-display text-2xl text-text"
           >
-            Notes
+            Knowledge Base
           </h2>
           <p className="mt-2 text-sm text-muted">{summary}</p>
         </div>
@@ -385,7 +385,7 @@ export default function NoteLibrary({ index, notes }: NoteLibraryProps) {
                 {activeSource.kind === "book" ? "Book" : "Articles"}
               </span>
               <span className="font-mono text-[10px] text-muted/70">
-                {noteCountLabel(activeSource.notes.length)}
+                {knowledgeEntryCountLabel(activeSource.entries.length)}
               </span>
               {activeSource.kind === "publication" && (
                 <span className="font-mono text-[10px] text-muted/70">
@@ -434,9 +434,9 @@ export default function NoteLibrary({ index, notes }: NoteLibraryProps) {
             </div>
           </header>
 
-          {sourceVisibleNotes.length === 0 ? (
+          {sourceVisibleEntries.length === 0 ? (
             <EmptyState
-              message={`No notes in this source match “${trimmedQuery}”.`}
+              message={`No knowledge entries in this source match “${trimmedQuery}”.`}
               action={
                 <button
                   type="button"
@@ -449,8 +449,8 @@ export default function NoteLibrary({ index, notes }: NoteLibraryProps) {
             />
           ) : activeSource.kind === "book" ? (
             <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3 items-stretch">
-              {sourceVisibleNotes.map((note) => (
-                <NoteCard key={note.slug} note={note} showSource={false} />
+              {sourceVisibleEntries.map((entry) => (
+                <KnowledgeCard key={entry.slug} entry={entry} showSource={false} />
               ))}
             </div>
           ) : (
@@ -470,7 +470,7 @@ export default function NoteLibrary({ index, notes }: NoteLibraryProps) {
                       </span>
                     )}
                     <span className="font-mono text-[10px] text-muted/50">
-                      {noteCountLabel(work.notes.length)}
+                      {knowledgeEntryCountLabel(work.entries.length)}
                     </span>
                     {work.url && (
                       <a
@@ -485,10 +485,10 @@ export default function NoteLibrary({ index, notes }: NoteLibraryProps) {
                     )}
                   </div>
                   <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3 items-stretch">
-                    {work.notes.map((note) => (
-                      <NoteCard
-                        key={note.slug}
-                        note={note}
+                    {work.entries.map((entry) => (
+                      <KnowledgeCard
+                        key={entry.slug}
+                        entry={entry}
                         showSource={false}
                       />
                     ))}
@@ -537,7 +537,7 @@ export default function NoteLibrary({ index, notes }: NoteLibraryProps) {
           {hasQuery ? (
             searchGroups.length === 0 ? (
               <EmptyState
-                message="No notes match your search."
+                message="No knowledge entries match your search."
                 action={
                   <button
                     type="button"
@@ -574,12 +574,12 @@ export default function NoteLibrary({ index, notes }: NoteLibraryProps) {
                         {group.title}
                       </button>
                       <span className="font-mono text-[10px] text-muted/50">
-                        {noteCountLabel(group.notes.length)}
+                        {knowledgeEntryCountLabel(group.entries.length)}
                       </span>
                     </div>
                     <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3 items-stretch">
-                      {group.notes.map((note) => (
-                        <NoteCard key={note.slug} note={note} />
+                      {group.entries.map((entry) => (
+                        <KnowledgeCard key={entry.slug} entry={entry} />
                       ))}
                     </div>
                   </div>
@@ -590,14 +590,14 @@ export default function NoteLibrary({ index, notes }: NoteLibraryProps) {
             <EmptyState
               message={
                 sources.length === 0
-                  ? "No notes yet."
+                  ? "No knowledge entries yet."
                   : `No ${kind === "book" ? "book" : "article"} sources yet.`
               }
               hint={
                 sources.length > 0 && kind !== "all"
                   ? `${
                       kind === "book" ? "Book" : "Article"
-                    } sources appear here after you add a note that cites ${
+                    } sources appear here after you add a knowledge entry that cites ${
                       kind === "book" ? "a book" : "an article"
                     }.`
                   : undefined

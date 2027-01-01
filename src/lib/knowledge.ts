@@ -1,14 +1,14 @@
 /**
- * Server-side library for the Notes (/notes) personal library.
+ * Server-side library for the Knowledge Base (/knowledge) personal library.
  *
  * Content is stored as MDX files with frontmatter:
- *   content/notes/<slug>/note.mdx
+ *   content/knowledge/<slug>/note.mdx
  *
  * External works (books, articles) live in the catalog:
  *   content/catalog/publications.json
  *   content/catalog/works/<work-id>.json
  *
- * A note never stores the source book or article itself — only a citation
+ * A knowledge entry never stores the source book or article itself — only a citation
  * pointing to a work card (and optionally a locator: chapter, pages, URL).
  *
  * All functions here run on the server (Node). Call them from Server
@@ -21,17 +21,17 @@ import matter from "gray-matter";
 import type {
   Citation,
   CitationLocator,
-  Note,
-  NoteFrontmatter,
-  NoteHeading,
-  NoteMeta,
-  NotesValidationResult,
-  NoteSearchEntry,
-  NoteTocItem,
+  KnowledgeEntry,
+  KnowledgeEntryFrontmatter,
+  KnowledgeEntryHeading,
+  KnowledgeMeta,
+  KnowledgeValidationResult,
+  KnowledgeSearchEntry,
+  KnowledgeEntryTocItem,
   Publication,
   ResolvedCitation,
   Work,
-} from "@/types/notes";
+} from "@/types/knowledge";
 import {
   estimateReadingTime,
   extractHeadings,
@@ -44,10 +44,10 @@ const CONTENT_ROOT = path.join(PROJECT_ROOT, "content");
 const CATALOG_ROOT = path.join(CONTENT_ROOT, "catalog");
 const PUBLICATIONS_PATH = path.join(CATALOG_ROOT, "publications.json");
 const WORKS_ROOT = path.join(CATALOG_ROOT, "works");
-const NOTES_ROOT = path.join(CONTENT_ROOT, "notes");
+const KNOWLEDGE_ROOT = path.join(CONTENT_ROOT, "knowledge");
 const PUBLIC_ROOT = path.join(PROJECT_ROOT, "public");
 
-export const NOTE_FILE = "note.mdx";
+export const KNOWLEDGE_FILE = "note.mdx";
 
 export const ALLOWED_MDX_COMPONENTS = [
   "Algo",
@@ -98,8 +98,8 @@ interface Catalog {
   works: Map<string, Work>;
 }
 
-interface LoadedNoteResult {
-  note: Note | null;
+interface LoadedKnowledgeEntryResult {
+  entry: KnowledgeEntry | null;
   errors: string[];
   warnings: string[];
 }
@@ -130,12 +130,12 @@ function readJsonFile(filePath: string): unknown {
   return JSON.parse(fs.readFileSync(filePath, "utf8"));
 }
 
-/** Absolute directory for a note slug. */
-export function getNoteDir(slug: string): string {
-  return path.join(NOTES_ROOT, slug);
+/** Absolute directory for a knowledge entry slug. */
+export function getKnowledgeDir(slug: string): string {
+  return path.join(KNOWLEDGE_ROOT, slug);
 }
 
-export function isValidNoteSlug(slug: string): boolean {
+export function isValidKnowledgeSlug(slug: string): boolean {
   return SLUG_RE.test(slug);
 }
 
@@ -267,7 +267,7 @@ function parseCitation(
 function parseFrontmatter(
   raw: unknown,
   file: string
-): { value: NoteFrontmatter | null; errors: string[] } {
+): { value: KnowledgeEntryFrontmatter | null; errors: string[] } {
   const errors: string[] = [];
   if (!isRecord(raw)) {
     return { value: null, errors: [`${file}: frontmatter must be an object`] };
@@ -378,28 +378,28 @@ function resolveCitations(
   return { resolved, errors, warnings };
 }
 
-function buildToc(headings: NoteHeading[]): NoteTocItem[] {
+function buildToc(headings: KnowledgeEntryHeading[]): KnowledgeEntryTocItem[] {
   return headings
     .filter((heading) => heading.level === 2)
     .map((heading) => ({ id: heading.id, label: heading.label }));
 }
 
-function loadNoteResult(slug: string, catalog: Catalog): LoadedNoteResult {
+function loadKnowledgeEntryResult(slug: string, catalog: Catalog): LoadedKnowledgeEntryResult {
   const errors: string[] = [];
   const warnings: string[] = [];
 
-  if (!isValidNoteSlug(slug)) {
+  if (!isValidKnowledgeSlug(slug)) {
     return {
-      note: null,
-      errors: [`Invalid note slug "${slug}" (expected kebab-case ASCII)`],
+      entry: null,
+      errors: [`Invalid knowledge entry slug "${slug}" (expected kebab-case ASCII)`],
       warnings,
     };
   }
 
-  const filePath = path.join(getNoteDir(slug), NOTE_FILE);
+  const filePath = path.join(getKnowledgeDir(slug), KNOWLEDGE_FILE);
   const file = rel(filePath);
   if (!fs.existsSync(filePath)) {
-    return { note: null, errors: [`${file}: file not found`], warnings };
+    return { entry: null, errors: [`${file}: file not found`], warnings };
   }
 
   let parsed: matter.GrayMatterFile<string>;
@@ -407,7 +407,7 @@ function loadNoteResult(slug: string, catalog: Catalog): LoadedNoteResult {
     parsed = matter(fs.readFileSync(filePath, "utf8"));
   } catch (error) {
     return {
-      note: null,
+      entry: null,
       errors: [`${file}: failed to parse frontmatter (${String(error)})`],
       warnings,
     };
@@ -417,7 +417,7 @@ function loadNoteResult(slug: string, catalog: Catalog): LoadedNoteResult {
   const frontmatterResult = parseFrontmatter(parsed.data, file);
   errors.push(...frontmatterResult.errors);
   if (!frontmatterResult.value) {
-    return { note: null, errors, warnings };
+    return { entry: null, errors, warnings };
   }
   const fm = frontmatterResult.value;
 
@@ -435,11 +435,11 @@ function loadNoteResult(slug: string, catalog: Catalog): LoadedNoteResult {
   }
 
   if (errors.length > 0) {
-    return { note: null, errors, warnings };
+    return { entry: null, errors, warnings };
   }
 
   const primary = citationResult.resolved[0];
-  const meta: NoteMeta = {
+  const meta: KnowledgeMeta = {
     slug,
     title: fm.title,
     kicker: fm.kicker ?? "",
@@ -454,88 +454,88 @@ function loadNoteResult(slug: string, catalog: Catalog): LoadedNoteResult {
 
   if (!primary) {
     errors.push(`${file}: no resolved citations`);
-    return { note: null, errors, warnings };
+    return { entry: null, errors, warnings };
   }
 
-  return { note: { meta, body }, errors, warnings };
+  return { entry: { meta, body }, errors, warnings };
 }
 
-/** All note slugs (directories containing note.mdx), sorted for determinism. */
-export function listNoteSlugs(): string[] {
-  if (!fs.existsSync(NOTES_ROOT)) return [];
+/** All knowledge entry slugs (directories containing note.mdx), sorted for determinism. */
+export function listKnowledgeSlugs(): string[] {
+  if (!fs.existsSync(KNOWLEDGE_ROOT)) return [];
   return fs
-    .readdirSync(NOTES_ROOT, { withFileTypes: true })
+    .readdirSync(KNOWLEDGE_ROOT, { withFileTypes: true })
     .filter((entry) => entry.isDirectory())
     .map((entry) => entry.name)
-    .filter((slug) => isValidNoteSlug(slug))
-    .filter((slug) => fs.existsSync(path.join(NOTES_ROOT, slug, NOTE_FILE)))
+    .filter((slug) => isValidKnowledgeSlug(slug))
+    .filter((slug) => fs.existsSync(path.join(KNOWLEDGE_ROOT, slug, KNOWLEDGE_FILE)))
     .sort((a, b) => a.localeCompare(b));
 }
 
-/** All notes with metadata resolved. Throws on invalid content. */
-export function listNotes(): NoteMeta[] {
+/** All knowledge entries with metadata resolved. Throws on invalid content. */
+export function listKnowledge(): KnowledgeMeta[] {
   const catalog = buildCatalog();
-  const notes: NoteMeta[] = [];
+  const entries: KnowledgeMeta[] = [];
   const errors: string[] = [];
 
-  for (const slug of listNoteSlugs()) {
-    const result = loadNoteResult(slug, catalog);
-    if (result.errors.length > 0 || !result.note) {
+  for (const slug of listKnowledgeSlugs()) {
+    const result = loadKnowledgeEntryResult(slug, catalog);
+    if (result.errors.length > 0 || !result.entry) {
       errors.push(...result.errors);
       continue;
     }
-    notes.push(result.note.meta);
+    entries.push(result.entry.meta);
   }
 
   if (errors.length > 0) {
-    throw new Error(`Invalid notes content:\n- ${errors.join("\n- ")}`);
+    throw new Error(`Invalid knowledge entries content:\n- ${errors.join("\n- ")}`);
   }
 
-  notes.sort((a, b) => a.title.localeCompare(b.title));
-  return notes;
+  entries.sort((a, b) => a.title.localeCompare(b.title));
+  return entries;
 }
 
 /**
- * Search payload for the client-side library search: one entry per note with
+ * Search payload for the client-side library search: one entry per knowledge entry with
  * its headings and plain body text derived from MDX at build time.
  */
-export function buildSearchIndex(): NoteSearchEntry[] {
+export function buildSearchIndex(): KnowledgeSearchEntry[] {
   const catalog = buildCatalog();
-  const entries: NoteSearchEntry[] = [];
+  const entries: KnowledgeSearchEntry[] = [];
   const errors: string[] = [];
 
-  for (const slug of listNoteSlugs()) {
-    const result = loadNoteResult(slug, catalog);
-    if (result.errors.length > 0 || !result.note) {
+  for (const slug of listKnowledgeSlugs()) {
+    const result = loadKnowledgeEntryResult(slug, catalog);
+    if (result.errors.length > 0 || !result.entry) {
       errors.push(...result.errors);
       continue;
     }
     entries.push({
       slug,
-      headings: result.note.meta.headings.map((heading) => heading.label),
-      text: mdxToPlainText(result.note.body),
+      headings: result.entry.meta.headings.map((heading) => heading.label),
+      text: mdxToPlainText(result.entry.body),
     });
   }
 
   if (errors.length > 0) {
-    throw new Error(`Invalid notes content:\n- ${errors.join("\n- ")}`);
+    throw new Error(`Invalid knowledge entries content:\n- ${errors.join("\n- ")}`);
   }
 
   return entries;
 }
 
-/** Read a single note by slug. Returns null only when the slug/note is missing. */
-export function readNote(slug: string): Note | null {
-  if (!isValidNoteSlug(slug)) return null;
-  const filePath = path.join(getNoteDir(slug), NOTE_FILE);
+/** Read a single knowledge entry by slug. Returns null only when the slug/entry is missing. */
+export function readKnowledge(slug: string): KnowledgeEntry | null {
+  if (!isValidKnowledgeSlug(slug)) return null;
+  const filePath = path.join(getKnowledgeDir(slug), KNOWLEDGE_FILE);
   if (!fs.existsSync(filePath)) return null;
 
   const catalog = buildCatalog();
-  const result = loadNoteResult(slug, catalog);
-  if (result.errors.length > 0 || !result.note) {
-    throw new Error(`Invalid note "${slug}":\n- ${result.errors.join("\n- ")}`);
+  const result = loadKnowledgeEntryResult(slug, catalog);
+  if (result.errors.length > 0 || !result.entry) {
+    throw new Error(`Invalid knowledge entry "${slug}":\n- ${result.errors.join("\n- ")}`);
   }
-  return result.note;
+  return result.entry;
 }
 
 function validateCatalog(
@@ -663,7 +663,7 @@ function validateContent(
   slug: string,
   file: string,
   body: string,
-  notesBySlug: Map<string, { headings: Set<string>; body: string }>,
+  entriesBySlug: Map<string, { headings: Set<string>; body: string }>,
   errors: string[]
 ): void {
   // Code spans/blocks are data, and `{#anchor}` on headings is a supported
@@ -712,7 +712,7 @@ function validateContent(
     assetRefs.add(match[1].split(/[?#]/)[0]);
   }
   for (const ref of assetRefs) {
-    if (ref.startsWith("/notes/") || ref.startsWith("/assets/")) {
+    if (ref.startsWith("/knowledge/") || ref.startsWith("/assets/")) {
       const clean = decodeURIComponent(ref).replace(/^\/+/, "");
       if (clean.includes("..")) {
         errors.push(`${file}: invalid asset path "${ref}"`);
@@ -725,10 +725,10 @@ function validateContent(
     }
   }
 
-  // Internal note links: /notes/<slug> and /notes/<slug>#<anchor>.
-  for (const match of body.matchAll(/\]\((\/notes\/[^)\s]+)\)/g)) {
+  // Internal note links: /knowledge/<slug> and /knowledge/<slug>#<anchor>.
+  for (const match of body.matchAll(/\]\((\/knowledge\/[^)\s]+)\)/g)) {
     const href = match[1];
-    const withoutPrefix = href.replace(/^\/notes\//, "");
+    const withoutPrefix = href.replace(/^\/knowledge\//, "");
     const hashIndex = withoutPrefix.indexOf("#");
     const rawSlug = hashIndex >= 0 ? withoutPrefix.slice(0, hashIndex) : withoutPrefix;
     const anchor = hashIndex >= 0 ? withoutPrefix.slice(hashIndex + 1) : null;
@@ -741,52 +741,52 @@ function validateContent(
       errors.push(`${file}: invalid internal link "${href}"`);
       continue;
     }
-    const target = notesBySlug.get(targetSlug);
+    const target = entriesBySlug.get(targetSlug);
     if (!target) {
       errors.push(`${file}: internal link points to unknown note "${targetSlug}"`);
     } else if (targetAnchor && !target.headings.has(targetAnchor)) {
       errors.push(
-        `${file}: internal link points to unknown anchor "/notes/${targetSlug}#${targetAnchor}"`
+        `${file}: internal link points to unknown anchor "/knowledge/${targetSlug}#${targetAnchor}"`
       );
     }
   }
 }
 
 /**
- * Validate the whole Notes content set (catalogs + notes + MDX rules).
- * Used by `npm run notes:check` before build.
+ * Validate the whole Knowledge Base content set (catalogs + entries + MDX rules).
+ * Used by `npm run knowledge:check` before build.
  */
-export function validateNotes(): NotesValidationResult {
+export function validateKnowledge(): KnowledgeValidationResult {
   const errors: string[] = [];
   const warnings: string[] = [];
 
   const catalog = validateCatalog(errors, warnings);
 
-  const slugs = fs.existsSync(NOTES_ROOT)
+  const slugs = fs.existsSync(KNOWLEDGE_ROOT)
     ? fs
-        .readdirSync(NOTES_ROOT, { withFileTypes: true })
+        .readdirSync(KNOWLEDGE_ROOT, { withFileTypes: true })
         .filter((entry) => entry.isDirectory())
         .map((entry) => entry.name)
         .sort((a, b) => a.localeCompare(b))
     : [];
 
   // Collect headings first so internal links can be checked in a second pass.
-  const notesInfo = new Map<string, { headings: Set<string>; body: string }>();
-  const parsedNotes = new Map<
+  const entriesInfo = new Map<string, { headings: Set<string>; body: string }>();
+  const parsedEntries = new Map<
     string,
     {
       file: string;
-      frontmatter: NoteFrontmatter;
+      frontmatter: KnowledgeEntryFrontmatter;
       body: string;
-      headings: NoteHeading[];
+      headings: KnowledgeEntryHeading[];
       citations: Citation[];
     }
   >();
 
   for (const slug of slugs) {
-    const dir = getNoteDir(slug);
-    const file = rel(path.join(dir, NOTE_FILE));
-    if (!isValidNoteSlug(slug)) {
+    const dir = getKnowledgeDir(slug);
+    const file = rel(path.join(dir, KNOWLEDGE_FILE));
+    if (!isValidKnowledgeSlug(slug)) {
       errors.push(`${rel(dir)}: invalid directory name (expected kebab-case ASCII)`);
     }
     for (const legacy of ["content.html", "meta.json"]) {
@@ -794,15 +794,15 @@ export function validateNotes(): NotesValidationResult {
         errors.push(`${rel(path.join(dir, legacy))}: legacy HTML-format file is not allowed`);
       }
     }
-    const notePath = path.join(dir, NOTE_FILE);
-    if (!fs.existsSync(notePath)) {
+    const entryPath = path.join(dir, KNOWLEDGE_FILE);
+    if (!fs.existsSync(entryPath)) {
       errors.push(`${file}: note.mdx not found`);
       continue;
     }
 
     let parsed: matter.GrayMatterFile<string>;
     try {
-      parsed = matter(fs.readFileSync(notePath, "utf8"));
+      parsed = matter(fs.readFileSync(entryPath, "utf8"));
     } catch (error) {
       errors.push(`${file}: failed to parse frontmatter (${String(error)})`);
       continue;
@@ -830,12 +830,12 @@ export function validateNotes(): NotesValidationResult {
       warnings.push(`${file}: updatedAt is missing`);
     }
 
-    parsedNotes.set(slug, { file, frontmatter: fm, body, headings, citations: fm.citations });
-    notesInfo.set(slug, { headings: headingIds, body });
+    parsedEntries.set(slug, { file, frontmatter: fm, body, headings, citations: fm.citations });
+    entriesInfo.set(slug, { headings: headingIds, body });
   }
 
-  for (const [slug, info] of parsedNotes) {
-    validateContent(slug, info.file, info.body, notesInfo, errors);
+  for (const [slug, info] of parsedEntries) {
+    validateContent(slug, info.file, info.body, entriesInfo, errors);
   }
 
   return { errors, warnings };

@@ -1,0 +1,9 @@
+{
+  "id": "anthropic-multi-agent-research",
+  "type": "article",
+  "title": "How we built our multi-agent research system",
+  "authors": ["Anthropic"],
+  "url": "https://www.anthropic.com/engineering/multi-agent-research-system",
+  "publicationId": "anthropic-engineering",
+  "publishedAt": "2025-06-13"
+}

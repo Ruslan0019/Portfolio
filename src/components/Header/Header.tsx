@@ -11,12 +11,12 @@ const NAV_ITEMS = [
   { href: "/wishes", label: "Wishes" },
   { href: "/chat", label: "AI Chat" },
   { href: "/ai-analytics", label: "Analytics" },
-  { href: "/notes", label: "Notes" },
+  { href: "/knowledge", label: "Knowledge Base" },
 ] as const;
 
 // Longer nav items are only shown on wide screens so the header stays compact.
 const isLongNavItem = (href: string) =>
-  href === "/ai-analytics" || href === "/notes";
+  href === "/ai-analytics" || href === "/knowledge";
 
 function BurgerIcon({ open }: { open: boolean }) {
   return (

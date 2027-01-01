@@ -1,12 +1,12 @@
 /**
- * Domain types for the Notes (/notes) personal library.
+ * Domain types for the Knowledge Base (/knowledge) personal library.
  *
- * A note is a standalone MDX file (content/notes/<slug>/note.mdx) with
+ * A knowledge entry is a standalone MDX file (content/knowledge/<slug>/note.mdx) with
  * frontmatter. External works (books, articles) live in the catalog under
- * content/catalog/ and are referenced from the note, never copied into it.
+ * content/catalog/ and are referenced from the entry, never copied into it.
  */
 
-export type NoteSlug = string;
+export type KnowledgeSlug = string;
 
 export type WorkType = "book" | "article";
 
@@ -34,7 +34,7 @@ export interface Work {
   publishedAt?: string;
 }
 
-/** Where in a work a note came from. Used for verification. */
+/** Where in a work a knowledge entry came from. Used for verification. */
 export interface CitationLocator {
   chapter?: number;
   chapterTitle?: string;
@@ -59,20 +59,20 @@ export interface ResolvedCitation extends Citation {
 }
 
 /** Heading extracted from the MDX body (used for navigation and search). */
-export interface NoteHeading {
+export interface KnowledgeEntryHeading {
   id: string;
   label: string;
   level: 2 | 3;
 }
 
-/** A link in the sticky horizontal TOC under the note hero. */
-export interface NoteTocItem {
+/** A link in the sticky horizontal TOC under the knowledge entry hero. */
+export interface KnowledgeEntryTocItem {
   id: string;
   label: string;
 }
 
 /** Parsed frontmatter of a note.mdx file. TOC, reading time and search index are derived. */
-export interface NoteFrontmatter {
+export interface KnowledgeEntryFrontmatter {
   title: string;
   kicker?: string;
   lead: string;
@@ -81,8 +81,8 @@ export interface NoteFrontmatter {
   updatedAt?: string;
 }
 
-/** Fully resolved note metadata used by the library and the reader. */
-export interface NoteMeta {
+/** Fully resolved knowledge entry metadata used by the library and the reader. */
+export interface KnowledgeMeta {
   slug: string;
   title: string;
   kicker: string;
@@ -90,34 +90,34 @@ export interface NoteMeta {
   tags: string[];
   updatedAt: string;
   readingTime: number;
-  headings: NoteHeading[];
-  toc: NoteTocItem[];
+  headings: KnowledgeEntryHeading[];
+  toc: KnowledgeEntryTocItem[];
   citations: ResolvedCitation[];
 }
 
-/** A loaded note: metadata + raw MDX body (without frontmatter). */
-export interface Note {
-  meta: NoteMeta;
+/** A loaded knowledge entry: metadata + raw MDX body (without frontmatter). */
+export interface KnowledgeEntry {
+  meta: KnowledgeMeta;
   body: string;
 }
 
 /** Library grouping source: a book (work) or an article publication. */
-export type NoteSourceKind = "book" | "publication";
+export type KnowledgeSourceKind = "book" | "publication";
 
-/** One article work (or a single book) inside a source with its notes. */
-export interface NoteSourceWork {
+/** One article work (or a single book) inside a source with its knowledge entries. */
+export interface KnowledgeSourceWork {
   id: string;
   title: string;
   url?: string;
   publishedAt?: string;
-  notes: NoteMeta[];
+  entries: KnowledgeMeta[];
 }
 
-/** A shelf card in the Notes library with its notes grouped underneath. */
-export interface NoteSourceGroup {
+/** A shelf card in the Knowledge Base library with its entries grouped underneath. */
+export interface KnowledgeSourceGroup {
   /** URL-safe key: `book:<workId>` or `publication:<publicationId>`. */
   key: string;
-  kind: NoteSourceKind;
+  kind: KnowledgeSourceKind;
   id: string;
   title: string;
   subtitle?: string;
@@ -126,22 +126,22 @@ export interface NoteSourceGroup {
   year?: number;
   about?: string;
   url?: string;
-  /** All notes for this source (book: ordered by chapter; publication: by work). */
-  notes: NoteMeta[];
+  /** All knowledge entries for this source (book: ordered by chapter; publication: by work). */
+  entries: KnowledgeMeta[];
   /** Article works for publications; empty for books. */
-  works: NoteSourceWork[];
+  works: KnowledgeSourceWork[];
   updatedAt?: string;
 }
 
-/** App-side search payload for one note (body text is derived from MDX). */
-export interface NoteSearchEntry {
+/** App-side search payload for one knowledge entry (body text is derived from MDX). */
+export interface KnowledgeSearchEntry {
   slug: string;
   headings: string[];
   text: string;
 }
 
 /** Result of running the content validation. */
-export interface NotesValidationResult {
+export interface KnowledgeValidationResult {
   errors: string[];
   warnings: string[];
 }

@@ -1,15 +1,15 @@
-import "@/styles/note-content.css";
+import "@/styles/knowledge-content.css";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { compileNoteMdx } from "@/lib/note-mdx";
-import { listNoteSlugs, readNote } from "@/lib/notes";
-import { noteMdxComponents } from "@/components/Notes/mdx/NoteMdxComponents";
-import type { ResolvedCitation } from "@/types/notes";
+import { listKnowledgeSlugs, readKnowledge } from "@/lib/knowledge";
+import { noteMdxComponents } from "@/components/Knowledge/mdx/NoteMdxComponents";
+import type { ResolvedCitation } from "@/types/knowledge";
 
 export const dynamicParams = false;
 
 export function generateStaticParams(): { slug: string }[] {
-  return listNoteSlugs().map((slug) => ({ slug }));
+  return listKnowledgeSlugs().map((slug) => ({ slug }));
 }
 
 export async function generateMetadata({
@@ -18,15 +18,41 @@ export async function generateMetadata({
   params: Promise<{ slug: string }>;
 }): Promise<Metadata> {
   const { slug } = await params;
-  const note = readNote(slug);
-  if (!note) {
-    return { title: "Note not found", robots: { index: false } };
+  const knowledge = readKnowledge(slug);
+  if (!knowledge) {
+    return { title: "Knowledge entry not found", robots: { index: false } };
   }
   return {
-    title: note.meta.title,
-    description: note.meta.lead,
-    alternates: { canonical: `/notes/${slug}` },
+    title: knowledge.meta.title,
+    description: knowledge.meta.lead,
+    alternates: { canonical: `/knowledge/${slug}` },
   };
+}
+
+function OriginalArticleBlock({ citation }: { citation: ResolvedCitation }) {
+  const { work, publication } = citation;
+  // Only articles have a direct "read the original" URL; books are cited by
+  // chapter/pages and their link lives in the Sources section.
+  if (work.type !== "article" || !work.url) return null;
+
+  return (
+    <section className="np-original" aria-label="Original source">
+      <div className="np-original-kicker">Оригінал статті</div>
+      <h3 className="np-original-title">{work.title}</h3>
+      <p className="np-original-meta">
+        {publication ? publication.name : work.authors.join(", ")}
+        {work.publishedAt ? ` · ${work.publishedAt}` : ""}
+      </p>
+      <a
+        className="np-original-link"
+        href={work.url}
+        target="_blank"
+        rel="noopener noreferrer"
+      >
+        Read original article ↗
+      </a>
+    </section>
+  );
 }
 
 function locatorLine(citation: ResolvedCitation): string | null {
@@ -37,7 +63,7 @@ function locatorLine(citation: ResolvedCitation): string | null {
     parts.push(
       locator.chapterTitle
         ? `Chapter ${locator.chapter} · ${locator.chapterTitle}`
-        : `Chapter ${locator.chapter}`
+        : `Chapter ${locator.chapter}`,
     );
   } else if (locator.chapterTitle) {
     parts.push(locator.chapterTitle);
@@ -76,7 +102,9 @@ function ReferenceCard({
         {index === 0 ? " · primary source" : ""}
       </div>
       <h3 className="np-ref-title">{work.title}</h3>
-      {work.subtitle ? <p className="np-ref-subtitle">{work.subtitle}</p> : null}
+      {work.subtitle ? (
+        <p className="np-ref-subtitle">{work.subtitle}</p>
+      ) : null}
       {metaParts.length > 0 ? (
         <p className="np-ref-meta">{metaParts.join(" · ")}</p>
       ) : null}
@@ -102,21 +130,21 @@ function ReferenceCard({
   );
 }
 
-export default async function NoteReaderPage({
+export default async function KnowledgeEntryPage({
   params,
 }: {
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
 
-  const note = readNote(slug);
-  if (!note) notFound();
+  const knowledge = readKnowledge(slug);
+  if (!knowledge) notFound();
 
-  const { meta, body } = note;
+  const { meta, body } = knowledge;
   const Content = await compileNoteMdx(body);
 
   return (
-    <div className="note-page page">
+    <div className="knowledge-page page">
       <header className="hero">
         <div className="eyebrow">{meta.kicker}</div>
         <h1>{meta.title}</h1>
@@ -132,6 +160,10 @@ export default async function NoteReaderPage({
         </p>
       </header>
 
+      {meta.citations[0] && (
+        <OriginalArticleBlock citation={meta.citations[0]} />
+      )}
+
       <nav className="toc" aria-label="Contents">
         {meta.toc.map((item) => (
           <a key={item.id} href={`#${item.id}`}>
@@ -140,7 +172,7 @@ export default async function NoteReaderPage({
         ))}
       </nav>
 
-      <article className="np-note-content">
+      <article className="np-knowledge-content">
         <Content components={noteMdxComponents} />
       </article>
 
@@ -159,8 +191,8 @@ export default async function NoteReaderPage({
 
       <footer className="np-footer">
         Personal study summary, not a replacement for the original source. The
-        full text of the book/article is not stored — use the chapter, pages
-        and link above to verify ideas and read the complete material.
+        full text of the book/article is not stored — use the chapter, pages and
+        link above to verify ideas and read the complete material.
       </footer>
     </div>
   );

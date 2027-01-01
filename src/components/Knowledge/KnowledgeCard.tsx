@@ -1,14 +1,14 @@
 import Link from "next/link";
-import type { NoteMeta } from "@/types/notes";
+import type { KnowledgeMeta } from "@/types/knowledge";
 
-export interface NoteCardProps {
-  note: NoteMeta;
+export interface KnowledgeCardProps {
+  entry: KnowledgeMeta;
   /** Hide the source line when the card is rendered inside a source view. */
   showSource?: boolean;
 }
 
-export function noteSourceLabel(note: NoteMeta): string {
-  const primary = note.citations[0];
+export function knowledgeSourceLabel(entry: KnowledgeMeta): string {
+  const primary = entry.citations[0];
   if (!primary) return "";
   const { work, publication } = primary;
   if (work.type === "book") {
@@ -22,9 +22,9 @@ export function noteSourceLabel(note: NoteMeta): string {
     .join(" · ");
 }
 
-export function notePrimaryLabel(note: NoteMeta): string {
-  const primary = note.citations[0];
-  if (!primary) return "Note";
+export function knowledgePrimaryLabel(entry: KnowledgeMeta): string {
+  const primary = entry.citations[0];
+  if (!primary) return "Knowledge entry";
   const { work, publication } = primary;
   if (work.type === "book") {
     return [work.title, work.authors.join(", ")].filter(Boolean).join(" — ");
@@ -37,8 +37,8 @@ export function notePrimaryLabel(note: NoteMeta): string {
     .join(" · ");
 }
 
-function primaryLocator(note: NoteMeta): string | null {
-  const locator = note.citations[0]?.locator;
+function primaryLocator(entry: KnowledgeMeta): string | null {
+  const locator = entry.citations[0]?.locator;
   if (!locator) return null;
   if (locator.chapter !== undefined) {
     return locator.chapterTitle
@@ -48,14 +48,14 @@ function primaryLocator(note: NoteMeta): string | null {
   return locator.chapterTitle ?? locator.section ?? locator.pages ?? null;
 }
 
-export default function NoteCard({ note, showSource = true }: NoteCardProps) {
-  const primary = note.citations[0];
+export default function KnowledgeCard({ entry, showSource = true }: KnowledgeCardProps) {
+  const primary = entry.citations[0];
   const isBook = primary?.work.type === "book";
-  const locator = primaryLocator(note);
+  const locator = primaryLocator(entry);
 
   return (
     <article className="rounded-xl border border-line bg-surfaceRaised p-5 hover:bg-white/5 transition-colors group">
-      <Link href={`/notes/${note.slug}`} className="block" title={note.title}>
+      <Link href={`/knowledge/${entry.slug}`} className="block" title={entry.title}>
         <div className="flex flex-col gap-3">
           <div className="flex flex-wrap items-center gap-2">
             <span
@@ -73,32 +73,32 @@ export default function NoteCard({ note, showSource = true }: NoteCardProps) {
               </span>
             )}
             <span className="font-mono text-[10px] text-muted/70">
-              {note.readingTime} min read
+              {entry.readingTime} min read
             </span>
           </div>
 
           <h3 className="font-display text-xl text-text leading-tight group-hover:text-accent transition-colors">
-            {note.title}
+            {entry.title}
           </h3>
 
-          {note.kicker && (
-            <p className="text-sm text-muted/70 leading-relaxed">{note.kicker}</p>
+          {entry.kicker && (
+            <p className="text-sm text-muted/70 leading-relaxed">{entry.kicker}</p>
           )}
 
-          {note.lead && (
+          {entry.lead && (
             <p className="mt-1.5 text-sm text-muted leading-relaxed line-clamp-2">
-              {note.lead}
+              {entry.lead}
             </p>
           )}
 
           {showSource && (
             <p className="mt-1 border-t border-line/60 pt-2 font-mono text-[10px] text-muted/80">
-              {noteSourceLabel(note)}
+              {knowledgeSourceLabel(entry)}
             </p>
           )}
 
           <div className="flex flex-wrap gap-1.5">
-            {note.tags.slice(0, 4).map((tag) => (
+            {entry.tags.slice(0, 4).map((tag) => (
               <span
                 key={tag}
                 className="rounded border border-line/60 bg-surface/60 px-2 py-0.5 font-mono text-[10px] text-muted"
@@ -106,14 +106,14 @@ export default function NoteCard({ note, showSource = true }: NoteCardProps) {
                 {tag}
               </span>
             ))}
-            {note.tags.length > 4 && (
+            {entry.tags.length > 4 && (
               <span className="rounded border border-line/60 bg-surface/60 px-2 py-0.5 font-mono text-[10px] text-muted/60">
-                +{note.tags.length - 4}
+                +{entry.tags.length - 4}
               </span>
             )}
-            {note.citations.length > 1 && (
+            {entry.citations.length > 1 && (
               <span className="rounded border border-line/60 bg-surface/60 px-2 py-0.5 font-mono text-[10px] text-muted/70">
-                +{note.citations.length - 1} sources
+                +{entry.citations.length - 1} sources
               </span>
             )}
           </div>

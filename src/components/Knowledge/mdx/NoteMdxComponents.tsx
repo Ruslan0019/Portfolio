@@ -3,7 +3,7 @@ import type { MDXComponents } from "mdx/types";
 
 /**
  * Typed MDX building blocks available inside note.mdx files.
- * Notes never use raw HTML: structured blocks are these components, everything
+ * Knowledge entries never use raw HTML: structured blocks are these components, everything
  * else is plain Markdown (headings, lists, tables, code fences, links).
  */
 

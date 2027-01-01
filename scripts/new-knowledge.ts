@@ -1,11 +1,11 @@
 /**
- * Create a new MDX note scaffold in content/notes/<slug>/note.mdx.
+ * Create a new MDX knowledge entry scaffold in content/knowledge/<slug>/note.mdx.
  *
  * Usage:
- *   npm run notes:new -- <slug> [options]
+ *   npm run knowledge:new -- <slug> [options]
  *
  * Options:
- *   --title "Title"            note title (default: humanized slug)
+ *   --title "Title"            knowledge entry title (default: humanized slug)
  *   --lead "Summary"           hero lead (default: generated)
  *   --work <workId>            catalog work to cite (default: ai-engineering or the first work)
  *   --chapter <n>              chapter number for a book citation (default: 1)
@@ -13,18 +13,18 @@
  *   --tags "tag1, tag2"        tags
  *   --force                    overwrite an existing note.mdx
  *
- * The scaffold passes `npm run notes:check`; citations, tags, body and the
+ * The scaffold passes `npm run knowledge:check`; citations, tags, body and the
  * diagram are then edited by hand. Content is plain Markdown/MDX only — no HTML.
  */
 
 import fs from "fs";
 import path from "path";
 import {
-  getNoteDir,
+  getKnowledgeDir,
   getWorks,
-  isValidNoteSlug,
-  NOTE_FILE,
-} from "../src/lib/notes";
+  isValidKnowledgeSlug,
+  KNOWLEDGE_FILE,
+} from "../src/lib/knowledge";
 
 function fail(message: string): never {
   console.error(`error: ${message}`);
@@ -80,7 +80,7 @@ function parseArgs(argv: string[]): {
 
 function main(): void {
   const { slug, flags } = parseArgs(process.argv.slice(2));
-  if (!slug || !isValidNoteSlug(slug)) {
+  if (!slug || !isValidKnowledgeSlug(slug)) {
     fail("slug must be kebab-case ASCII (lowercase letters, digits, hyphens)");
   }
 
@@ -143,7 +143,7 @@ function main(): void {
   const lines: string[] = [
     "---",
     `title: ${JSON.stringify(title)}`,
-    `kicker: ${JSON.stringify(`Notes · ${work.title}`)}`,
+    `kicker: ${JSON.stringify(`Knowledge Base · ${work.title}`)}`,
     `lead: ${JSON.stringify(lead)}`,
   ];
   if (tags.length > 0) {
@@ -170,8 +170,8 @@ function main(): void {
   lines.push("- Second idea");
   lines.push("");
 
-  const dir = getNoteDir(slug);
-  const filePath = path.join(dir, NOTE_FILE);
+  const dir = getKnowledgeDir(slug);
+  const filePath = path.join(dir, KNOWLEDGE_FILE);
   if (fs.existsSync(filePath) && !flags.get("force")) {
     fail(`${path.relative(process.cwd(), filePath)} already exists (use --force to overwrite)`);
   }
@@ -182,8 +182,8 @@ function main(): void {
   console.log(`Created ${path.relative(process.cwd(), filePath).replace(/\\/g, "/")}`);
   console.log("Next steps:");
   console.log("  1. Edit the frontmatter, body and sources.");
-  console.log("  2. Optional diagram: public/notes/<slug>/diagram.svg (+ <Figure src=\"/notes/<slug>/diagram.svg\">).");
-  console.log("  3. Run: npm run notes:check");
+  console.log("  2. Optional diagram: public/knowledge/<slug>/diagram.svg (+ <Figure src=\"/knowledge/<slug>/diagram.svg\">).");
+  console.log("  3. Run: npm run knowledge:check");
 }
 
 main();

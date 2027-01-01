@@ -1,34 +1,34 @@
 /**
- * Client-safe grouping of notes into library "sources":
+ * Client-safe grouping of knowledge entries into library "sources":
  * - a book (one card per cited book work);
  * - an article publication / blog (one card per publication, with its
  *   article works grouped underneath).
  *
- * A note belongs to the source of its primary citation (`citations[0]`);
- * secondary citations never move a note into another source.
+ * A knowledge entry belongs to the source of its primary citation (`citations[0]`);
+ * secondary citations never move an entry into another source.
  */
 
 import type {
-  NoteMeta,
-  NoteSourceGroup,
-  NoteSourceWork,
+  KnowledgeMeta,
+  KnowledgeSourceGroup,
+  KnowledgeSourceWork,
   ResolvedCitation,
-} from "@/types/notes";
+} from "@/types/knowledge";
 
-function primaryCitation(note: NoteMeta): ResolvedCitation | null {
-  return note.citations[0] ?? null;
+function primaryCitation(entry: KnowledgeMeta): ResolvedCitation | null {
+  return entry.citations[0] ?? null;
 }
 
 /** URL-safe key of the primary source (`book:...`, `publication:...`, `work:...`). */
-export function noteSourceKey(note: NoteMeta): string | null {
-  const primary = primaryCitation(note);
+export function knowledgeSourceKey(entry: KnowledgeMeta): string | null {
+  const primary = primaryCitation(entry);
   if (!primary) return null;
   if (primary.work.type === "book") return `book:${primary.work.id}`;
   if (primary.publication) return `publication:${primary.publication.id}`;
   return `work:${primary.work.id}`;
 }
 
-function compareNotesByChapter(a: NoteMeta, b: NoteMeta): number {
+function compareKnowledgeEntriesByChapter(a: KnowledgeMeta, b: KnowledgeMeta): number {
   const ca = a.citations[0]?.locator?.chapter;
   const cb = b.citations[0]?.locator?.chapter;
   if (ca !== undefined && cb !== undefined && ca !== cb) return ca - cb;
@@ -37,7 +37,7 @@ function compareNotesByChapter(a: NoteMeta, b: NoteMeta): number {
   return a.title.localeCompare(b.title);
 }
 
-function compareWorks(a: NoteSourceWork, b: NoteSourceWork): number {
+function compareWorks(a: KnowledgeSourceWork, b: KnowledgeSourceWork): number {
   if (a.publishedAt && b.publishedAt && a.publishedAt !== b.publishedAt) {
     return b.publishedAt.localeCompare(a.publishedAt);
   }
@@ -46,21 +46,21 @@ function compareWorks(a: NoteSourceWork, b: NoteSourceWork): number {
   return a.title.localeCompare(b.title);
 }
 
-function latestUpdatedAt(notes: NoteMeta[]): string | undefined {
+function latestUpdatedAt(entries: KnowledgeMeta[]): string | undefined {
   let latest: string | undefined;
-  for (const note of notes) {
-    if (!note.updatedAt) continue;
-    if (!latest || note.updatedAt > latest) latest = note.updatedAt;
+  for (const entry of entries) {
+    if (!entry.updatedAt) continue;
+    if (!latest || entry.updatedAt > latest) latest = entry.updatedAt;
   }
   return latest;
 }
 
-/** Group notes by the source of their primary citation. Books first, then publications. */
-export function groupNotesBySource(notes: NoteMeta[]): NoteSourceGroup[] {
-  const groups = new Map<string, NoteSourceGroup>();
+/** Group knowledge entries by the source of their primary citation. Books first, then publications. */
+export function groupKnowledgeBySource(entries: KnowledgeMeta[]): KnowledgeSourceGroup[] {
+  const groups = new Map<string, KnowledgeSourceGroup>();
 
-  for (const note of notes) {
-    const primary = primaryCitation(note);
+  for (const entry of entries) {
+    const primary = primaryCitation(entry);
     if (!primary) continue;
     const { work, publication } = primary;
 
@@ -78,12 +78,12 @@ export function groupNotesBySource(notes: NoteMeta[]): NoteSourceGroup[] {
           publisher: work.publisher,
           year: work.year,
           url: work.url,
-          notes: [],
+          entries: [],
           works: [],
         };
         groups.set(key, group);
       }
-      group.notes.push(note);
+      group.entries.push(entry);
       continue;
     }
 
@@ -103,7 +103,7 @@ export function groupNotesBySource(notes: NoteMeta[]): NoteSourceGroup[] {
               : work.authors,
             about: publication.about,
             url: publication.url,
-            notes: [],
+            entries: [],
             works: [],
           }
         : {
@@ -113,12 +113,12 @@ export function groupNotesBySource(notes: NoteMeta[]): NoteSourceGroup[] {
             title: work.title,
             authors: work.authors,
             url: work.url,
-            notes: [],
+            entries: [],
             works: [],
           };
       groups.set(key, group);
     }
-    group.notes.push(note);
+    group.entries.push(entry);
 
     let workGroup = group.works.find((item) => item.id === work.id);
     if (!workGroup) {
@@ -127,25 +127,25 @@ export function groupNotesBySource(notes: NoteMeta[]): NoteSourceGroup[] {
         title: work.title,
         url: work.url,
         publishedAt: work.publishedAt,
-        notes: [],
+        entries: [],
       };
       group.works.push(workGroup);
     }
-    workGroup.notes.push(note);
+    workGroup.entries.push(entry);
   }
 
   const result = Array.from(groups.values());
   for (const group of result) {
     if (group.kind === "book") {
-      group.notes.sort(compareNotesByChapter);
+      group.entries.sort(compareKnowledgeEntriesByChapter);
     } else {
       group.works.sort(compareWorks);
       for (const work of group.works) {
-        work.notes.sort(compareNotesByChapter);
+        work.entries.sort(compareKnowledgeEntriesByChapter);
       }
-      group.notes.sort(compareNotesByChapter);
+      group.entries.sort(compareKnowledgeEntriesByChapter);
     }
-    group.updatedAt = latestUpdatedAt(group.notes);
+    group.updatedAt = latestUpdatedAt(group.entries);
   }
 
   return result.sort((a, b) => {
@@ -155,7 +155,7 @@ export function groupNotesBySource(notes: NoteMeta[]): NoteSourceGroup[] {
 }
 
 /** Human-readable source metadata line (authors · publisher · year). */
-export function sourceMetaParts(source: NoteSourceGroup): string[] {
+export function sourceMetaParts(source: KnowledgeSourceGroup): string[] {
   if (source.kind === "book") {
     return [
       source.authors.join(", "),

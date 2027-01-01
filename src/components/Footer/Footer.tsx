@@ -11,7 +11,7 @@ const FOOTER_LINKS = [
   { href: "/wishes", label: "Wishes" },
   { href: "/chat", label: "AI Chat" },
   { href: "/ai-analytics", label: "AI Analytics" },
-  { href: "/notes", label: "Notes" },
+  { href: "/knowledge", label: "Knowledge Base" },
 ] as const;
 
 const SOCIALS = [

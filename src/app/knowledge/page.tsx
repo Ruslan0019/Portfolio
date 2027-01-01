@@ -1,36 +1,36 @@
-import "@/styles/note-content.css";
+import "@/styles/knowledge-content.css";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { FiBookOpen, FiSearch, FiType } from "react-icons/fi";
-import NoteLibrary from "@/components/Notes/NoteLibrary";
-import { buildSearchIndex, listNotes } from "@/lib/notes";
-import type { NoteMeta, NoteSearchEntry } from "@/types/notes";
-import LibrarySkeleton from "@/components/Notes/NoteLibrarySkeleton";
+import KnowledgeLibrary from "@/components/Knowledge/KnowledgeLibrary";
+import { buildSearchIndex, listKnowledge } from "@/lib/knowledge";
+import type { KnowledgeMeta, KnowledgeSearchEntry } from "@/types/knowledge";
+import LibrarySkeleton from "@/components/Knowledge/KnowledgeLibrarySkeleton";
 
 export const metadata: Metadata = {
-  title: "Notes",
+  title: "Knowledge Base",
   description:
-    "Personal library of book and article notes — summarized ideas with citations to the original sources and client-side full-text search.",
+    "Personal library of book and article knowledge — summarized ideas with citations to the original sources and client-side full-text search.",
 };
 
 const FEATURES = [
-  { icon: FiBookOpen, label: "Notes from books & articles" },
+  { icon: FiBookOpen, label: "Knowledge from books & articles" },
   { icon: FiSearch, label: "Client-side full-text search" },
-  { icon: FiType, label: "MDX notes, no backend" },
+  { icon: FiType, label: "MDX knowledge entries, no backend" },
 ] as const;
 
 function LibraryContent({
   index,
-  notes,
+  entries,
 }: {
-  index: NoteSearchEntry[];
-  notes: NoteMeta[];
+  index: KnowledgeSearchEntry[];
+  entries: KnowledgeMeta[];
 }) {
-  return <NoteLibrary index={index} notes={notes} />;
+  return <KnowledgeLibrary index={index} entries={entries} />;
 }
 
-export default async function NotesPage() {
-  const notes = listNotes();
+export default async function KnowledgeBasePage() {
+  const entries = listKnowledge();
   const index = buildSearchIndex();
 
   return (
@@ -44,7 +44,7 @@ export default async function NotesPage() {
         <header className="mb-8 grid gap-4 md:mb-12 md:grid-cols-[180px_minmax(0,1fr)] md:gap-8">
           <div>
             <p className="font-mono text-[11px] uppercase tracking-[0.24em] text-accent/80">
-              05 / Notes
+              05 / Knowledge Base
             </p>
             <p className="mt-3 hidden font-mono text-[10px] uppercase tracking-[0.16em] text-muted/60 md:block">
               Personal study library
@@ -54,7 +54,7 @@ export default async function NotesPage() {
           <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
             <div className="max-w-2xl">
               <h1 className="font-display text-3xl leading-tight text-text md:text-4xl xl:text-[42px]">
-                Notes
+                Knowledge Base
               </h1>
               <p className="mt-4 text-base leading-relaxed text-muted md:text-lg">
                 Personal knowledge base designed to keep critical context in one
@@ -82,7 +82,7 @@ export default async function NotesPage() {
 
         <div className="md:pl-[212px]">
           <Suspense fallback={<LibrarySkeleton />}>
-            <LibraryContent index={index} notes={notes} />
+            <LibraryContent index={index} entries={entries} />
           </Suspense>
         </div>
       </div>
