@@ -12,6 +12,7 @@ import type {
 } from "@/types/knowledge";
 import { groupKnowledgeBySource, sourceMetaParts } from "@/lib/knowledge-sources";
 import KnowledgeCard from "./KnowledgeCard";
+import ArticleWorkCard from "./ArticleWorkCard";
 import SourceCard from "./SourceCard";
 
 interface KnowledgeLibraryProps {
@@ -454,46 +455,9 @@ export default function KnowledgeLibrary({ index, entries }: KnowledgeLibraryPro
               ))}
             </div>
           ) : (
-            <div className="space-y-8">
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3 items-stretch">
               {sourceVisibleWorks.map((work) => (
-                <section key={work.id} className="space-y-3">
-                  <div className="flex flex-wrap items-baseline gap-2 border-b border-line/60 pb-2">
-                    <span className="rounded border border-blue-400/30 bg-blue-400/10 px-1.5 py-0.5 font-mono text-[9px] uppercase tracking-[0.12em] text-blue-300">
-                      Article
-                    </span>
-                    <h4 className="font-display text-lg leading-tight text-text">
-                      {work.title}
-                    </h4>
-                    {work.publishedAt && (
-                      <span className="font-mono text-[10px] text-muted/70">
-                        {work.publishedAt}
-                      </span>
-                    )}
-                    <span className="font-mono text-[10px] text-muted/50">
-                      {knowledgeEntryCountLabel(work.entries.length)}
-                    </span>
-                    {work.url && (
-                      <a
-                        href={work.url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="ml-auto inline-flex items-center gap-1 font-mono text-[10px] text-accent transition-colors hover:underline"
-                      >
-                        Read article
-                        <FiExternalLink size={10} aria-hidden />
-                      </a>
-                    )}
-                  </div>
-                  <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3 items-stretch">
-                    {work.entries.map((entry) => (
-                      <KnowledgeCard
-                        key={entry.slug}
-                        entry={entry}
-                        showSource={false}
-                      />
-                    ))}
-                  </div>
-                </section>
+                <ArticleWorkCard key={work.id} work={work} />
               ))}
             </div>
           )}

@@ -1,0 +1,9 @@
+{
+  "id": "lilian-extrinsic-hallucinations",
+  "type": "article",
+  "title": "Extrinsic Hallucinations in LLMs",
+  "authors": ["Lilian Weng"],
+  "url": "https://lilianweng.github.io/posts/2024-07-07-hallucination/",
+  "publicationId": "lilian-weng",
+  "publishedAt": "2024-07-07"
+}

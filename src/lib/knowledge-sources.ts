@@ -28,22 +28,32 @@ export function knowledgeSourceKey(entry: KnowledgeMeta): string | null {
   return `work:${primary.work.id}`;
 }
 
+/**
+ * Locale-independent text comparison. `localeCompare` without an explicit locale
+ * depends on the runtime (Node vs browser give different orders for mixed
+ * Latin/Cyrillic titles), which breaks SSR hydration when sorting runs on both sides.
+ */
+function compareText(a: string, b: string): number {
+  if (a === b) return 0;
+  return a < b ? -1 : 1;
+}
+
 function compareKnowledgeEntriesByChapter(a: KnowledgeMeta, b: KnowledgeMeta): number {
   const ca = a.citations[0]?.locator?.chapter;
   const cb = b.citations[0]?.locator?.chapter;
   if (ca !== undefined && cb !== undefined && ca !== cb) return ca - cb;
   if (ca !== undefined && cb === undefined) return -1;
   if (ca === undefined && cb !== undefined) return 1;
-  return a.title.localeCompare(b.title);
+  return compareText(a.title, b.title);
 }
 
 function compareWorks(a: KnowledgeSourceWork, b: KnowledgeSourceWork): number {
   if (a.publishedAt && b.publishedAt && a.publishedAt !== b.publishedAt) {
-    return b.publishedAt.localeCompare(a.publishedAt);
+    return compareText(b.publishedAt, a.publishedAt);
   }
   if (a.publishedAt && !b.publishedAt) return -1;
   if (!a.publishedAt && b.publishedAt) return 1;
-  return a.title.localeCompare(b.title);
+  return compareText(a.title, b.title);
 }
 
 function latestUpdatedAt(entries: KnowledgeMeta[]): string | undefined {
@@ -150,7 +160,7 @@ export function groupKnowledgeBySource(entries: KnowledgeMeta[]): KnowledgeSourc
 
   return result.sort((a, b) => {
     if (a.kind !== b.kind) return a.kind === "book" ? -1 : 1;
-    return a.title.localeCompare(b.title);
+    return compareText(a.title, b.title);
   });
 }
 
