@@ -1,0 +1,263 @@
+---
+title: "Вступ до AI engineering: конспект розділу 1"
+kicker: "Розділ 1 · Introduction to Building AI Applications with Foundation Models · ASD-STE100"
+lead: "Коротко: шлях від language model до foundation model і AI engineering. Токени, self-supervision, мультимодальність, use cases, планування, стек і роль інженера."
+tags:
+  - "AI engineering"
+  - "Language models"
+  - "Tokenization"
+  - "Self-supervision"
+  - "Foundation models"
+  - "Multimodal"
+  - "CLIP"
+  - "AI use cases"
+  - "AI product planning"
+  - "AI stack"
+  - "ML engineering"
+updatedAt: "2027-01-02"
+citations:
+  - workId: "ai-engineering"
+    locator:
+      chapter: 1
+      chapterTitle: "Introduction to Building AI Applications with Foundation Models"
+---
+
+<Kicker>TL;DR</Kicker>
+
+## 6 правил \{#rules\}
+
+<Rules>
+
+1. **Language model — це completion machine.** Вона передбачає наступний токен із розподілу ймовірностей. Completion — не те саме, що діалог.
+
+2. **Self-supervision масштабує дані.** Мітки беруться з самого тексту, тож модель учиться на веб-корпусі без ручної розмітки.
+
+3. **Foundation model = multimodal + general-purpose.** Вона працює з кількома модальностями й багатьма задачами; її адаптують, а не будують з нуля.
+
+4. **Адаптація дешевша за навчання.** Prompt engineering, RAG і finetuning: від 10 прикладів за вихідні до мільйона прикладів за пів року.
+
+5. **AI engineering зміщує фокус.** Менше modeling і training, більше adaptation, evaluation, inference optimization та інтерфейсу.
+
+6. **Демо легко, продукт важко.** Оцінюйте ризик, роль AI й людини, defensibility, last mile і maintenance до старту.
+
+</Rules>
+
+<Kicker>Архітектура</Kicker>
+
+## Схема: LM → foundation model → AI engineering \{#arch\}
+
+<Sub>
+  Три площини: як language model стала LLM (1–5), як LLM стала foundation
+  model (6–8) і як foundation model породила AI engineering (9–14). Номери
+  збігаються з картками нижче.
+</Sub>
+
+<Plane sub="токени → типи моделей → self-supervision → масштаб">
+  1–5 · Від language model до LLM
+</Plane>
+
+<Loop>
+
+<LoopStep num="1" title="Language model" tone="observe">
+  Ймовірність слова в контексті; статистика мови.
+</LoopStep>
+
+<LoopStep num="2" title="Tokenization" tone="planner">
+  Токени й словник; GPT-4 — 100 256 токенів.
+</LoopStep>
+
+<LoopStep num="3" title="MLM і autoregressive" tone="executor">
+  BERT проти GPT; next token; completion.
+</LoopStep>
+
+<LoopStep num="4" title="Self-supervision" tone="validator">
+  Мітки з тексту; без ручної розмітки.
+</LoopStep>
+
+<LoopStep num="5" title="Scale" tone="reflect">
+  Параметри; GPT 117M → 100B; більше даних.
+</LoopStep>
+
+</Loop>
+
+<Plane tone="online" sub="модальності → універсальність → адаптація">
+  6–8 · Від LLM до foundation model
+</Plane>
+
+<Loop>
+
+<LoopStep num="6" title="Multimodal" tone="planner">
+  Text + image + відео; CLIP 400M пар; LMM.
+</LoopStep>
+
+<LoopStep num="7" title="General-purpose" tone="executor">
+  Одна модель для багатьох задач; Super-NaturalInstructions.
+</LoopStep>
+
+<LoopStep num="8" title="Adaptation" tone="validator">
+  Prompt, RAG, finetuning; 10 прикладів проти 1M.
+</LoopStep>
+
+</Loop>
+
+<Plane tone="violet" sub="драйвери → use cases → планування → стек → інженер">
+  9–14 · AI engineering
+</Plane>
+
+<Loop>
+
+<LoopStep num="9" title="Три драйвери" tone="observe">
+  Capabilities, investment, низький бар'єр входу.
+</LoopStep>
+
+<LoopStep num="10" title="Use cases" tone="executor">
+  Coding, медіа, writing, освіта, боти, дані, automation.
+</LoopStep>
+
+<LoopStep num="11" title="Планування" tone="planner">
+  Ризик, роль AI й людини, defensibility, last mile.
+</LoopStep>
+
+<LoopStep num="12" title="Три шари стеку" tone="validator">
+  Application, model development, infrastructure.
+</LoopStep>
+
+<LoopStep num="13" title="AI vs ML engineering" tone="reflect">
+  Adaptation, compute й latency, open-ended evaluation.
+</LoopStep>
+
+<LoopStep num="14" title="Workflow" tone="planner">
+  Product-first; full-stack; iteration без ML-досвіду.
+</LoopStep>
+
+</Loop>
+
+<LoopNote>
+
+**↺** foundation model не скасовує ML engineering; вона зміщує фокус з навчання моделі на адаптацію й оцінювання.
+**✓** AI engineering = дані + модель + інтерфейс + eval + feedback; починайте з продукту й найпростішої версії.
+
+</LoopNote>
+
+<Kicker tone="orange">Мова → LLM</Kicker>
+
+## Language model: токени, типи й self-supervision \{#language-model\}
+
+<Sub>
+  Language model кодує статистику мови: який токен імовірний у цьому
+  контексті. Self-supervision перетворює будь-який текст на training data.
+</Sub>
+
+- **Статистика мови.** Для «My favorite color is __» модель частіше передбачає «blue», ніж «car». У 1905 році Шерлок Холмс у «The Adventure of the Dancing Men» визначив найчастішу літеру E за фігурками; Клод Шеннон у роки Другої світової війни використовував статистику мови для дешифрування, а його стаття 1951 року «Prediction and Entropy of Printed English» ввела entropy, яку досі застосовують у language modeling.
+- **Токени.** Токен — символ, слово або частина слова. GPT-4 розбиває «I can't wait to build AI applications» на 9 токенів («can't» → «can» + «'t»). Середній токен ≈ ¾ слова: 100 токенів ≈ 75 слів. Словник: Mixtral 8x7B — 32 000 токенів, GPT-4 — 100 256. Токени кращі за символи, бо несуть значення («cooking» → «cook» + «ing»), мають менший словник за слова й обробляють невідомі слова («chatgpting» → «chatgpt» + «ing»).
+- **Два типи.** Masked language model (BERT, Devlin et al., 2018) передбачає пропущений токен за контекстом до і після («My favorite __ is blue» → «color»); його застосовують для класифікації, sentiment analysis і налагодження коду. Autoregressive (causal) language model передбачає наступний токен лише за попередніми; це домінантний тип для text generation. Модель — completion machine: на «To be or not to be» вона продовжує «, that is the question». Completion покриває переклад, summarization, код, математику й класифікацію спаму. Вихід open-ended: зі словника можна скласти нескінченну кількість відповідей. Але completion ≠ діалог: на запитання модель може дописати інше запитання.
+- **Self-supervision.** Supervision потребує розмітки: для виявлення шахрайства — транзакції з мітками «fraud» / «not fraud». AlexNet (Krizhevsky et al., 2012) навчався на 1M+ зображень ImageNet і 1 000 класів. За 5 центів за зображення розмітка 1M коштує $50 000, перехресна перевірка — удвічі дорожче, 1M класів — $50 млн. Self-supervision бере мітки з вхідних даних: речення «I love street food.» дає 6 прикладів «контекст → наступний токен». Токени BOS і EOS позначають початок і кінець послідовності; EOS підказує, коли зупинитися. Self-supervision ≠ unsupervised: мітки є, але виводяться з даних.
+- **Масштаб.** «LLM» — не науковий термін; розмір міряють кількістю параметрів. GPT (червень 2018) мав 117M параметрів і вважався великим, GPT-2 (лютий 2019) — 1.5B, а на час книги великою вважали модель на 100B. Більша модель має більшу ємність і потребує більше даних; навчати велику модель на малому датасеті — марнувати compute ([розділ 2](/knowledge/understanding-foundation-models#scale)).
+
+<Kicker tone="violet">LLM → foundation model</Kicker>
+
+## Foundation model: модальності й універсальність \{#foundation-models\}
+
+<Sub>
+  Foundation model виходить за межі тексту й однієї задачі. Її можна
+  адаптувати під продукт значно дешевше, ніж навчати модель з нуля.
+</Sub>
+
+- **Більше модальностей.** Language model обмежена текстом, а людина сприймає світ через зір, слух і дотик. GPT-4V і Claude 3 розуміють зображення й текст; інші моделі — відео, 3D-асети, білкові структури. Multimodal model працює з кількома модальностями; generative multimodal model (LMM) генерує наступний токен за текстом та зображеннями. Слово foundation підкреслює важливість моделі й те, що на ній можна будувати різні рішення.
+- **Self-supervision для зображень.** CLIP (OpenAI, 2021) навчали через natural language supervision на 400M пар «зображення — текст» з інтернету: це у 400 разів більше за ImageNet і без ручної розмітки. CLIP першим узагальнився на кілька задач класифікації зображень без додаткового навчання. Але CLIP — не генеративна модель, а embedding model для спільних embeddings тексту й зображень; такі моделі — backbone для Flamingo, LLaVA і Gemini ([розділ 3](/knowledge/evaluation-methodology#lm-metrics)).
+- **General-purpose.** Раніше модель будували під одну задачу: sentiment-модель не могла перекладати. Foundation model із коробки виконує багато задач (Super-NaturalInstructions, Wang et al., 2022). Приклад: ритейлер хоче описи товарів; готова модель дає точні описи, але не передає голос бренду й пише кліше. Рішення — **prompt engineering** (інструкції з прикладами), **RAG** (база відгуків) і **finetuning** (навчання на якісних описах).
+- **Ціна адаптації.** Адаптувати готову модель легше, ніж будувати свою: «10 прикладів і вихідні проти 1M прикладів і шести місяців». Foundation model скорочує time to market, але task-specific модель може бути меншою, швидшою й дешевшою. Питання «будувати чи брати готову» — класичний buy-or-build ([розділ 4](/knowledge/evaluate-ai-systems#models)).
+
+<Kicker tone="blue">AI engineering</Kicker>
+
+## Чому AI engineering виріс: три фактори \{#rise\}
+
+<Sub>
+  AI engineering — це побудова додатків поверх foundation models. Традиційний
+  ML engineering створює моделі, AI engineering використовує вже створені.
+</Sub>
+
+- **Фактор 1: general-purpose capabilities.** Foundation models не лише краще роблять старі задачі, а й відкривають нові: листи, відповіді клієнтам, пояснення контрактів; зображення й відео для маркетингу, портрети, ілюстрації; синтез training data, алгоритми й код.
+- **Фактор 2: інвестиції.** Успіх ChatGPT різко збільшив інвестиції. Scribd: оцінна вартість AI для їхніх use cases впала на два порядки з квітня 2022 до квітня 2023. Goldman Sachs: ≈$100 млрд у США і $200 млрд глобально до 2025 року. FactSet: кожна третя компанія S&P 500 згадала AI у Q2 2023 — утричі більше, ніж роком раніше. WallStreetZen: акції компаній, що згадували AI, зросли на 4.6% проти 2.4% (причинність і кореляція не розділені).
+- **Фактор 3: низький бар'єр.** Model as a service: провайдери дають доступ через API за один виклик, без власної інфраструктури; AI пише код, а моделями можна керувати звичайною мовою. Через ресурси foundation models створюють лише корпорації (Google, Meta, Microsoft, Baidu, Tencent), уряди (Японія, ОАЕ) й профінансовані стартапи (OpenAI, Anthropic, Mistral). Сем Альтман (вересень 2022): найбільша можливість більшості — адаптувати моделі під конкретні застосування.
+- **Ознаки зростання.** За два роки AutoGPT, Stable Diffusion web UI, LangChain і Ollama зібрали більше зірок на GitHub, ніж Bitcoin, і наближаються до React і Vue. LinkedIn (серпень 2023): фахівці додають «Generative AI», «ChatGPT», «Prompt Engineering» у профіль у середньому на 75% щомісяця. ComputerWorld: навчання AI поведінці — найшвидше зростаюча навичка.
+- **Термін.** ML engineering не описує відмінностей; «Ops»-терміни надто зосереджені на операціях, а фокус — на tweaking моделі. З 20 опитаних практиків більшість обрали «AI engineering»; ML engineering лишається ширшим терміном.
+
+<Kicker tone="violet">Use cases</Kicker>
+
+## Use cases: де AI вже працює \{#use-cases\}
+
+<Sub>
+  Авторка зібрала 205 open-source додатків (≥500 зірок на GitHub), провела 50
+  інтерв'ю з компаніями й прочитала 100+ case studies. Вісім груп нижче
+  перекриваються: один додаток може належати до кількох.
+</Sub>
+
+- **Оцінка експозиції.** Eloundou et al. (2023): задача exposed, якщо AI скорочує час на ≥50%. Близько 100% експозиції мають перекладачі, податкові консультанти, вебдизайнери, письменники (15 професій — повністю); нульова — кухарі, каменярі, спортсмени. Підприємства швидше розгортають internal-facing додатки: менше ризиків приватності, комплаєнсу й катастрофічних збоїв; closed-ended задачі (класифікація) легше оцінювати.
+- **Coding.** Найпопулярніша категорія. GitHub Copilot перевищив $100M ARR за два роки; Magic залучив $320M, Anysphere — $60M (серпень 2024); gpt-engineer і screenshot-to-code — 50 000 зірок за рік. Типові задачі: витяг даних зі сторінок і PDF, English → код, скриншот → сайт, переклад між мовами, документація, тести, commit-повідомлення. Дженсен Хуанг (NVIDIA) прогнозує заміну software-інженерів; CEO AWS Метт Гарман — що більшість розробників перестануть писати код, але робота зміниться. McKinsey: AI дає ~2× у документації й 25–50% у генерації та рефакторингу коду, майже нічого для складних задач; на фронтенді краще, ніж на бекенді.
+- **Image and video.** Ймовірнісна природа добре працює для творчості: Midjourney, Adobe Firefly, Runway, Pika Labs, Sora. Midjourney за 1.5 року мала $200M ARR (кінець 2023); серед топ-10 безкоштовних застосунків Graphics & Design в App Store половина мала «AI» у назві (грудень 2023). AI-портрети: у 2019 Facebook блокував такі акаунти, а у 2023 соцмережі самі дають інструменти. У маркетингу AI генерує промо-контент, чернетки, варіанти оголошень для A/B-тестів і сезонні зміни.
+- **Writing.** MIT (Noy and Zhang, 2023): 453 працівники з вищою освітою, половина з ChatGPT; час на письмову задачу зменшився на 40%, якість зросла на 18%, розрив між авторами скоротився. AI редагує листи, перетворює bullet points на абзаци, пише книги; Grammarly доучить модель для fluency й clarity. NYT (2023): Amazon повнили AI-путівники з вигаданими авторами й відгуками. У бізнесі — sales, marketing, комунікації, performance reviews, ad copy, описи товарів (HubSpot, Salesforce). SEO добре працює, бо інтернет заповнений SEO-текстами; NewsGuard (червень 2023) знайшов ≈400 оголошень 141 бренду на AI-сміттєвих сайтах, один генерував 1 200 статей на день.
+- **Education.** Нью-Йоркські школи й LAUSD заборонили ChatGPT, але за кілька місяців скасували заборони. AI підсумовує підручники, будує персоналізовані плани й адаптує формат (прочитати вголос, додати тварин, перекласти рівняння в код); корисний для мов через roleplay. Duolingo (Pajak and Bicknell, 2022): з чотирьох етапів створення курсу найбільше від AI виграє персоналізація. AI генерує тести й оцінює відповіді, працює дебат-партнером; Chegg впав із $28 (листопад 2022) до $2 (вересень 2024).
+- **Conversational bots.** Інформація, пояснення, брейнстормінг, компаньйон і терапевт, емуляція персон; дослідники симулюють суспільство групою ботів (Park et al., 2023). У бізнесі — support-боти й product copilots для страхування, податків, політик; інтерфейси — текст, голос (Siri, Alexa), 3D-персонажі й smart NPC (NVIDIA Inworld, Convai).
+- **Information aggregation.** Salesforce (2023): 74% користувачів generative AI стискають складні ідеї й підсумовують. Talk-to-your-docs: контракти, статті, сайти, звіти. В Instacart популярний шаблон «Fast Breakdown»: підсумувати нотатки зустрічі, листи й Slack у факти, відкриті питання й action items для трекера.
+- **Data organization.** Більшість даних неструктуровані: фото, відео, логи, PDF. AI шукає зображення за текстом (Google Photos) і пише код для візуалізації, пошуку викидів та прогнозів. Підприємства витягують дані з карток, прав, чеків, листів, контрактів, звітів, графіків. Ринок IDP — $12.81 млрд до 2030 року, +32.9% на рік.
+- **Workflow automation.** Бронювання, повернення коштів, подорожі, форми; у бізнесі — lead management, інвойси, відшкодування, запити клієнтів, введення даних. AI синтезує дані й мітки для навчання. Моделі, які планують і використовують зовнішні tools, — агенти ([розділ 6](/knowledge/rag-agents#agents)).
+
+<Kicker tone="orange">Планування</Kicker>
+
+## Планування AI-додатка: ризик, роль, захист \{#planning\}
+
+<Sub>
+  Демо легко зробити; прибутковий продукт — важко. Перед стартом визначте
+  навіщо будувати, яка роль AI й людини, чим захистити продукт і як міряти успіх.
+</Sub>
+
+- **Навіщо будувати.** Три рівні мотивації: (1) без AI конкуренти зроблять бізнес неактуальним — business continuity (Gartner 7%); частіше в document processing, фінансах, страхуванні, рекламі, вебдизайні; (2) AI дає прибуток і продуктивність — дешевше залучення, кращий retention, lead generation, комунікації, дослідження ринку; (3) незрозуміло, де AI у бізнесі, але не хочеться відстати (Kodak, Blockbuster, BlackBerry). Екзистенційна загроза → in-house; можливість → купівля готового рішення може зекономити час і гроші.
+- **Роль AI.** *Critical чи complementary:* без AI Face ID не працює, а Gmail працює без Smart Compose; чим критичніша роль, тим вищий бар'єр точності. *Reactive чи proactive:* чат-бот відповідає на запит, а сповіщення про затори в Google Maps з'являються самі; reactive потребує швидкості, proactive можна обчислювати заздалегідь, але він має вищий бар'єр якості, бо непроханий посередній результат дратує. *Dynamic чи static:* Face ID оновлюється зі зміною обличчя, розпізнавання об'єктів у Google Photos — з оновленням застосунку; dynamic — персональна модель або memory (як у ChatGPT), static — одна модель на групу.
+- **Роль людини.** AI дає підказки операторам, обробляє прості запити й передає складні людям або відповідає всім напряму. Залучення людей у рішення — human-in-the-loop. Microsoft (2023) Crawl–Walk–Run: Crawl — людина обов'язкова; Walk — AI взаємодіє з внутрішніми співробітниками; Run — вища автоматизація, можлива взаємодія із зовнішніми користувачами. Якщо 95% підказок для простих запитів оператори беруть без змін, простим запитом може відповідати AI.
+- **Defensibility.** Низький бар'єр входу — і благо, і прокляття: якщо щось легко зробити вам, це легко зробити конкурентам. Шар поверх моделі може поглинутися новою версією моделі: PDF-парсер на ChatGPT втратить сенс, якщо ChatGPT навчиться добре парсити PDF; Google чи Microsoft можуть повторити продукт за два тижні. Три джерела переваги: технологія (у більшості схожа), дистрибуція (зазвичай у великих компаній) і дані. Стартап, який першим вийшов на ринок і збирає usage data, може зробити з них moat; навіть без права навчатися на даних usage-інформація підказує слабкі місця продукту. Calendly, Mailchimp і Photoroom починали як «фічі» більших продуктів.
+- **Очікування.** Головна метрика — вплив на бізнес. Для support-бота: відсоток автоматизованих повідомлень, додаткові повідомлення, швидкість відповіді, зекономлена праця; додатково — задоволеність і feedback. Usefulness threshold: якість; latency (TTFT, TPOT, загальна); вартість inference-запиту; interpretability і fairness. Якщо люди відповідають за годину, швидше за це вже достатньо.
+- **Milestones і last mile.** Спершу оцініть готові моделі: якщо ціль — 60% тікетів, а готова модель автоматизує 30%, роботи менше; після evaluation цілі можуть змінитися. Демо — за вихідні, продукт — за місяці й роки. UltraChat (Ding et al., 2023): 0→60 легко, 60→100 украй важко. LinkedIn (2024): 80% досвіду за місяць, на 95% — ще чотири місяці; багато часу пішло на продуктові дрібниці й hallucinations.
+- **Maintenance.** Простір змінюється швидко: контекст довший, відповіді кращі, inference швидший і дешевший (MMLU-якість проти ціни, 2022–2024). Навіть добрі зміни створюють тертя: сьогоднішній найкращий варіант завтра може бути найгіршим; in-house модель може подешевшати в провайдера вдвічі за три місяці; провайдер може закритися. Спільні API спрощують заміну моделі, але особливості вимагають правок промптів, workflow і даних; без версіонування й evaluation-інфраструктури це боляче. Регуляції: GDPR коштував бізнесу ≈$9 млрд; обмеження на compute (US Executive Order, жовтень 2023) можуть змінити доступність GPU; IP на AI-контент невизначений — ігрові студії не поспішають.
+
+<Kicker tone="blue">Стек</Kicker>
+
+## AI stack: три шари й чим AI engineering відрізняється \{#stack\}
+
+<Sub>
+  Стек має три шари: application development, model development та
+  infrastructure. Роботу зазвичай починають зверху й спускаються вниз за потреби.
+</Sub>
+
+- **Три шари.** *Application development* — промпти й context, evaluation, інтерфейси. *Model development* — modeling, training, finetuning, inference optimization, dataset engineering і evaluation. *Infrastructure* — model serving, керування даними й compute, monitoring. Березень 2024: 920 AI-репозиторіїв на GitHub із ≥500 зірками; стрибок у 2023 після Stable Diffusion і ChatGPT; найбільше зросли applications і application development, infrastructure — менше, бо базові потреби не змінилися.
+- **Незмінні принципи.** Бізнес-метрики мапляться на ML-метрики й навпаки; експерименти систематичні (моделі, промпти, retrieval-алгоритми, sampling-змінні); моделі мають бути швидшими й дешевшими; feedback loop замикається на production-даних.
+- **Три відмінності від ML engineering.** (1) Використовується модель, навчена іншими: менше modeling і training, більше model adaptation. (2) Моделі більші, споживають більше compute й дають вищу latency: більший тиск на efficient training та inference optimization, потрібні GPU і кластери. (3) Вихід open-ended: гнучкіший, але його важче оцінювати, тому evaluation — значно більша проблема. Підсумок: менше розробки моделі, більше адаптації й оцінювання.
+- **Адаптація моделі.** Prompt-based техніки не змінюють ваги: модель адаптують інструкціями й контекстом; простіше, менше даних, можна пробувати багато моделей, але може не спрацювати для складних або строгих задач. Finetuning змінює ваги: складніше й дорожче, але може суттєво покращити якість, latency й вартість і навчити нової задачі. Даних треба: з нуля більше за finetuning, finetuning більше за prompt engineering. Деталі — [розділ 5](/knowledge/prompt-engineering#techniques), [розділ 7](/knowledge/finetuning#when), [розділ 8](/knowledge/dataset-engineering#arch).
+- **Терміни training.** Pre-training — навчання з нуля з випадковою ініціалізацією; для LLM це text completion і найважча фаза: в InstructGPT вона зайняла ~98% compute й даних. Finetuning — продовження навчання вже навченої моделі, дешевше. Post-training — фаза після pre-training; концептуально те саме, але «post-train» частіше про роботу розробника моделі (OpenAI перед релізом), а «finetune» — про роботу розробника додатка. Quantization змінює ваги, але не є training; називати prompt engineering «training» технічно неправильно.
+- **Model development.** *Modeling and training*: TensorFlow, Hugging Face Transformers, PyTorch; навчання з нуля потребує ML-знань (алгоритми, архітектури, gradient descent, loss, regularization), але з foundation models це радше nice-to-have. *Dataset engineering*: traditional ML працює з close-ended виходами й табличними даними, foundation models — з open-ended відповідями й неструктурованими даними; розмічати есе важче, ніж «спам / не спам». Робота — deduplication, tokenization, context retrieval і quality control. Дані — головний диференціатор; training data підказує сильні й слабкі сторони моделі. *Inference optimization*: генерація послідовна — 10 мс на токен дають 1 с на 100 токенів; користувачі очікують ~100 мс. Техніки — quantization, distillation, parallelism ([розділ 9](/knowledge/inference-optimization#metrics)).
+- **Application development.** Оскільки багато команд використовують ту саму модель, диференціація переходить у додаток. *Evaluation* потрібна для вибору моделей, вимірювання прогресу, рішення про деплой і пошуку проблем у production; вона складніша через open-ended вихід (для чат-бота немає вичерпного списку ground truth, на відміну від fraud detection) і через різні техніки адаптації. Приклад: Gemini (грудень 2023) заявила перевагу на MMLU з CoT@32 (90.04% у Gemini Ultra), але у 5-shot Gemini Ultra мала 83.7%, тоді як GPT-4 — 86.4%. *Prompt engineering* працює з входом, не змінюючи ваги, і включає контекст, tools та memory ([розділ 5](/knowledge/prompt-engineering#anatomy), [розділ 6](/knowledge/rag-agents#memory)). *AI interface*: раніше AI-додатки вбудовували в продукти (fraud detection у Stripe, PayPal; рекомендації в Netflix, TikTok, Spotify); тепер можливі standalone-продукти (ChatGPT, Perplexity) або вбудований AI (Copilot у VSCode, Grammarly у Google Docs). Інтерфейси: застосунки, розширення, боти в Slack, Discord, WhatsApp, API й плагіни, голос та AR/VR. Чат — найпоширеніший, але природна мова робить feedback простішим для користувача й важчим для аналізу ([розділ 10](/knowledge/ai-engineering-architecture-and-user-feedback#feedback)).
+- **Full-stack зсув.** Traditional ML engineering був Python-центричним; тепер є JavaScript API (LangChain.js, Transformers.js, OpenAI Node library, Vercel AI SDK), і більше AI-інженерів приходять із веброзробки. Їхня перевага — швидко робити демо, отримувати feedback та ітерувати. Традиційно починали з даних і навчання, а продукт робили останнім; з foundation models можна почати з продукту й інвестувати в дані та моделі, лише коли він перспективний (Shawn Wang, «The Rise of the AI Engineer», 2023).
+
+<Kicker>Шпаргалка</Kicker>
+
+## Коли що використовувати \{#decisions\}
+
+<Decisions>
+
+- **Текстова генерація** → autoregressive LLM; **класифікація або аналіз контексту** → masked LM (BERT) чи fine-tuned classifier.
+- **Швидко перевірити ідею** → prompt engineering і RAG; почніть із 10 прикладів і вихідних, а не з finetuning.
+- **Не вистачає даних для навчання з нуля** → візьміть pretrained foundation model і адаптуйте її; не збирайте 1M прикладів без потреби.
+- **Потрібна вища якість, менша latency або нова задача** → finetuning; спочатку evaluation.
+- **AI не критичний для продукту** → прийнятний вищий рівень помилок; **критичний (як Face ID)** → вищий бар'єр точності й надійності.
+- **Proactive-фіча** → вищий бар'єр якості, latency менш важлива; **reactive-фіча** → низька latency обов'язкова.
+- **Залежність від провайдера** → open-source модель або in-house hosting; порівняйте повну вартість із API.
+- **Захист продукту** → data flywheel, дистрибуція або вузька ніша; «обгортка» легко копіюється й може поглинутися моделлю.
+- **Як міряти успіх** → business metrics + usefulness threshold: якість, TTFT/TPOT/повна latency, ціна запиту.
+- **Внутрішній use case** → починайте з internal-facing: менше ризиків приватності й комплаєнсу.
+- **Демо працює** → плануйте last mile: 60→100 важче за 0→60; бюджетуйте hallucinations, продуктові дрібниці, eval і maintenance.
+
+</Decisions>
+
+<Note>
+  **Підсумок.** Language model передбачає наступний токен; self-supervision дає їй дані; масштаб робить її LLM; мультимодальність і універсальність роблять її foundation model; готовність моделей через API породжує AI engineering. Практика: спочатку зрозумійте задачу й ризик, виберіть адаптацію (prompt, RAG, finetuning), оцініть ([розділ 3](/knowledge/evaluation-methodology#rules), [розділ 4](/knowledge/evaluate-ai-systems#pipeline)), потім оптимізуйте inference і будуйте feedback loop ([розділ 10](/knowledge/ai-engineering-architecture-and-user-feedback#simple)).
+</Note>
